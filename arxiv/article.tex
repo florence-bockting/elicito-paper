@@ -1,0 +1,1118 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{parskip}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{float}
+\usepackage{needspace}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{fancyvrb}
+\usepackage{upquote}
+\usepackage{authblk}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[authoryear,round]{natbib}
+\usepackage{xcolor}
+\usepackage[colorlinks=true]{hyperref}
+
+\definecolor{linkred}{rgb}{0.5,0,0}
+\definecolor{linkblue}{rgb}{0,0,0.5}
+\hypersetup{
+  linkcolor=linkblue, citecolor=linkblue, urlcolor=linkred,
+  pdftitle={elicito: A Python Package for Expert Prior Elicitation},
+  pdfauthor={Florence Bockting, Paul-Christian B\"urkner}
+}
+\bibliographystyle{plainnat}
+
+%% markup for software names and code
+\makeatletter
+\newcommand\code{\bgroup\@makeother\_\@makeother\~\@makeother\$\@codex}
+\def\@codex#1{{\normalfont\ttfamily\hyphenchar\font=-1 #1}\egroup}
+\makeatother
+\newcommand{\proglang}[1]{\textsf{#1}}
+\newcommand{\pkg}[1]{{\fontseries{b}\selectfont #1}}
+\newcommand{\email}[1]{\href{mailto:#1}{\normalfont\texttt{#1}}}
+\newenvironment{CodeChunk}{}{}
+\DefineVerbatimEnvironment{CodeInput}{Verbatim}{fontshape=sl,fontsize=\small}
+\DefineVerbatimEnvironment{CodeOutput}{Verbatim}{fontsize=\small}
+\newcommand{\todo}[1]{\textbf{[TODO: #1]}}
+
+\title{\textbf{\pkg{elicito}: A Python Package for Expert Prior Elicitation}}
+\author[1]{Florence Bockting\thanks{Corresponding author: \email{florence.bockting@aalto.fi}}}
+\author[2]{Paul-Christian B\"urkner}
+\affil[1]{Department of Computer Science, Aalto University, Finland}
+\affil[2]{Department of Statistics, TU Dortmund University, Germany}
+\date{}
+
+\begin{document}
+\setlength{\emergencystretch}{3em}
+\maketitle
+
+\begin{abstract}
+Expert prior elicitation enables the specification of prior distributions that reflect domain knowledge. However, this knowledge often refers to observable quantities rather than to model parameters, which makes it difficult to turn it into usable priors. We present \pkg{elicito}, a \proglang{Python} package that implements a modular, simulation-based framework for expert prior elicitation. The framework supports structural and predictive elicitation methods. Users can exchange the generative model, the form of the expert input, the prior assumptions (parametric or non-parametric), the loss functions, and the optimization algorithm, and can therefore compare different elicitation methods within the same workflow. Generative models are written as \proglang{Python} functions based on \pkg{JAX} and \pkg{NumPyro}. Support for panels of experts, with no, partial, or complete pooling, is experimental. We describe the method and the software architecture of version~0.11, and show how to use the package in two examples: independent parametric priors and a non-parametric joint prior.
+\end{abstract}
+
+\noindent\textbf{Keywords:} expert prior elicitation, elicitation method, prior distributions, Bayesian analysis, simulation-based framework, normalizing flows, \proglang{Python}, \pkg{JAX}
+
+\section[Introduction]{Introduction}
+
+The goal of \emph{expert prior elicitation} is to specify prior distributions that accurately reflect the expectations of a domain expert \citep[for a recent review, see][]{mikkola2023prior}. These priors can refer to model parameters or events in Bayesian models \citep{falconer2024eliciting,mikkola2024preferential}. However, the expectations of a domain expert often refer to observable quantities (e.g., the outcome variable) rather than to model parameters. The difficulty is then to map the expert's knowledge to the model quantities for which we need priors. This challenge is addressed by the research field of \emph{prior elicitation} \citep{winkler1967assessment, kadane1980interactive, kadane1998experiences, stefan2022practical, mikkola2023prior, falconer2022methods}.
+
+Within this field, we can distinguish two strands, depending on whether the focus is on extracting knowledge from an expert or on translating this knowledge into corresponding prior distributions \citep{manderson2023translating}. The \emph{extraction process} is about the interaction with the expert: which types of questions we can reasonably ask, which cognitive heuristics may influence the answers, how to train experts to quantify their knowledge, and which quantities can be meaningfully elicited \citep{dias2018elicitation, stefan2022practical, european2014guidance}. The \emph{translation process}, in contrast, is about the statistical and mathematical relationship between the model parameters, for which we need a prior distribution, and the model-derived quantities about which the expert might provide information, such as the outcome variable or its summary statistics \citep{hartmann2020flexible, da2019prior, manderson2023translating, perepolkin2023quantile}.
+
+Both strands have contributed to the development of prior \emph{elicitation methods} \citep{mikkola2023prior}, which can be broadly classified into structural and predictive approaches \citep{kadane1998experiences, falconer2022methods}. In \emph{structural} elicitation methods, the expert expresses their knowledge directly in terms of the parameters of a Bayesian model. What remains is mainly the fitting task, that is, fitting a prior distribution to the elicited information, which already refers to the parameter space \citep[e.g.,][]{gelfand1995modeling}. \emph{Predictive} elicitation methods, in contrast, ask the expert about the outcome variable rather than about the model parameters. In addition to the fitting task, these methods therefore have to solve a translation task: They need to convert beliefs about observable outcomes into corresponding priors for model parameters \citep{kadane1980interactive, bedrick1996new, akbarov2009probability, da2019prior, hartmann2020flexible, manderson2023translating, perepolkin2024hybrid}.
+
+The entire \emph{elicitation process}, from selecting a domain expert to evaluating the learned prior distributions, can be divided into four stages \citep{garthwaiteStatisticalMethodsEliciting2005}: In the \emph{setup stage}, we prepare the elicitation, which includes finding one or more suitable experts and selecting the information that we want to elicit. In the \emph{elicitation stage}, we ask the experts for this information, using structured elicitation protocols. In the \emph{fitting stage}, we use the elicited information to derive corresponding prior distributions. In the final \emph{evaluation stage}, we assess, together with the experts, whether the learned priors are plausible. If this is not the case, we may need to revise decisions made in earlier stages and repeat the process.
+
+Building on work in the area of predictive elicitation, specifically the approaches suggested by \citet{hartmann2020flexible, manderson2023translating, da2019prior}, we introduced a simulation-based approach for learning prior distributions for model parameters from different types of expert input, which can refer to the parameter space or to the observable space \citep{bockting2023simulation}. We then extended this approach such that it can learn non-parametric joint prior distributions in addition to parametric priors \citep{bockting2024expert}.
+
+Based on this methodological work, we developed a modular framework that covers all core components of a prior elicitation method: the generative model, the expert information, the prior assumptions, the loss function, and the optimization algorithm. Each of these components can be exchanged by the user. In this paper, we introduce the \proglang{Python} package \pkg{elicito}, which implements this framework, and describe its version~0.11. Since version~0.10, the package uses \pkg{JAX} \citep{jax2018github} instead of \pkg{TensorFlow} as the computational backend. It provides gradient-based and gradient-free optimization algorithms. It also offers experimental support for panels of experts and for generative models written in \pkg{PyMC} \citep{pymc2023}. The framework allows us to develop different elicitation methods in one place instead of in stand-alone packages that are difficult to compare. This has several benefits: The decisions behind an elicitation method become explicit, we can compare methods with each other, and we can use the same diagnostics to evaluate the methods and the resulting prior distributions.
+
+The remainder of this paper is organized as follows:
+In Section~\ref{sec:method}, we give an overview of the method behind \pkg{elicito}. In Section~\ref{sec:software}, we present the software and explain how each module relates to the stages of the elicitation process. In Section~\ref{sec:case-study}, we show how to use \pkg{elicito} in two examples. In Section~\ref{sec:relevant-software}, we compare \pkg{elicito} with related software packages. Finally, we discuss limitations and future developments in Section~\ref{sec:discussion-and-conclusion}. The appendix describes the experimental support for \pkg{PyMC} models and for panels of experts.
+
+
+\section[Method]{Method}
+\label{sec:method}
+In this section, we give a conceptual overview of our simulation-based prior elicitation framework, as introduced in \citet{bockting2023simulation} and \citet{bockting2024expert}. Readers who are already familiar with this workflow can skip directly to Section~\ref{sec:software}, in which we describe the implementation in \pkg{elicito}.
+
+Our framework follows the four stages of the prior elicitation process as outlined by \citet{garthwaiteStatisticalMethodsEliciting2005} (see Figure~\ref{fig:workflow}). In practice, this means that we go through the following six steps:
+\begin{enumerate}
+    \item \emph{Define the generative (statistical) model}: Specify the generative model, including the dimensionality and parameterization of the prior distributions. (Setup stage, Section~\ref{subsec:generative-model})
+    \item \emph{Identify the information to be elicited and the corresponding elicitation techniques}: Decide what to ask the expert and select appropriate elicitation techniques. (Setup stage, Section~\ref{subsec:target-quantities-and-elicited-statistics})
+    \item \emph{Extract information from the expert and simulate corresponding predictions from the generative model}:
+    Collect the expert input and simulate from the generative model. Compute from these simulations the model predictions that correspond to the expert-elicited information. (Elicitation and fitting stage, Section~\ref{subsec:expert-elicited-and-model-implied-statistics})
+    \item \emph{Evaluate consistency between expert information and model predictions}: Quantify the discrepancy between the expert information and the model predictions with a multi-objective loss function. (Fitting stage, Section~\ref{subsec:prior-hyperparameter-optimizsation})
+    \item \emph{Learn prior distributions consistent with expert information}: Use an optimization algorithm to minimize the loss function and thus to find prior distributions that agree with the expert information. (Fitting stage, Section~\ref{subsec:prior-hyperparameter-optimizsation})
+    \item \emph{Evaluate the learned prior distributions}: Repeat the optimization with different random seeds to see how much the priors that fit the elicited information vary. Select a plausible prior distribution together with the domain expert or apply model averaging techniques.  (Evaluation stage, Section~\ref{subsec:evaluation-learned-prior})
+\end{enumerate}
+We explain each step in detail in the following sections. Appendix~\ref{app:symbols} gives an overview of all symbols that we use in the text.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/conceptual-workflow.png}
+    \caption{Conceptual workflow of the simulation-based framework. The lower part shows the four stages of the expert prior elicitation (EPE) process. The upper part shows the fitting stage: the hyperparameters $\lambda$ are updated until the summaries simulated from the generative model match the expert-elicited summaries.}
+    \label{fig:workflow}
+\end{figure}
+
+\subsection{Generative model and prior assumptions}
+\label{subsec:generative-model}
+The starting point of our framework is the generative model $\mathcal M$, which defines the joint probability distribution $p(y,\theta)$ of the observable data $y$ and the unobservable parameters $\theta=(\theta_1,\ldots,\theta_P)$ \citep{haines2023from}. As we work in a Bayesian setting, the generative model consists of two parts: the likelihood $p(y \mid \theta)$ and the prior distribution $p_\lambda(\theta)$, where $\lambda$ denotes the hyperparameters of the prior. For the prior, we need to make assumptions about its dimensionality, dependence structure, and parametric form. 
+
+What $\lambda$ stands for depends on the type of prior. For a \emph{parametric prior}, $\lambda$ contains the hyperparameters of the chosen parametric distribution family. For a \emph{non-parametric prior}, we use a deep generative model to learn the functional form of the prior distribution. In this case, $\lambda$ contains the parameters of the deep generative model, typically the weights of a (deep) neural network.
+
+The user specifies the generative model $\mathcal M$ with the aim of learning prior distributions for the model parameters. Since the priors are parameterized by the hyperparameter vector $\lambda$, we can formulate the goal as learning $\lambda$. 
+The overall idea of our simulation-based approach is the following: By simulating from the generative model $\mathcal M \mid \lambda$, conditioned on a specific hyperparameter vector, we can generate the quantities about which we ask the expert, such as the outcome variable or the model parameters. We then compare these simulated quantities with the expectations of the expert and update $\lambda$ iteratively until we find the best match between the two. In the following sections, we describe this procedure in more detail and start with how the expectations of the expert are specified.
+
+\subsection{Target quantities and elicited statistics}
+\label{subsec:target-quantities-and-elicited-statistics}
+In order to learn $\lambda$, we first need to quantify the expectations of the domain expert through specific summary statistics. Ideally, these are both \emph{interpretable} for domain experts and \emph{informative} for the generative model \citep{mikkola2023prior}. 
+However, in practice, it is difficult to achieve both at the same time. For example, information that refers directly to the model parameters is very informative for the learning process, but usually difficult to interpret for a domain expert \citep{kadane1980interactive}.
+By contrast, information about the outcome variable is typically easy to interpret for domain experts, but in most cases not sufficient to find a unique hyperparameter vector $\lambda$ and the resulting prior distributions are then only weakly constrained \citep{stefan2022practical}.
+Which information is suitable therefore depends on the structure of the generative model and on the expertise of the person we ask \citep{denham2007geographically}. For this reason, an elicitation method should support different forms of expert knowledge.
+
+In our framework, we specify the expert information in two steps. First, we define \emph{what} we want to ask the expert. We formalize this information as a function of the model parameters and the simulated data, $z_i=c_i(\theta, y)$ for $i=1,\ldots,I$, and refer to the $z_i$ as \emph{target quantities}. As $\theta$ and $y$ are random, each target quantity has a distribution, which depends on the hyperparameters $\lambda$. Typically, we ask the expert about several target quantities ($I$ in total) that provide information about different aspects of the data-generating process.
+For instance, if we want to ask the expert about the outcome variable, which refers to the observable space, we can simply define one of the target quantities as $z_i=y$. In this case, $z_i$ follows the prior predictive distribution $p_\lambda(y) = \int p(y \mid \theta) p_\lambda(\theta) d \theta$, where the likelihood is averaged over the prior.
+If we want to ask the expert about a model parameter instead, the target quantity is $z_i=\theta_p$, where $c_i$ is a simple projection onto $\theta_p$. 
+We can also use any other target quantity that can be derived from the model parameters or the simulated data \citep[e.g., $R^2$, the proportion of variance explained by the model;][]{gelman2019r}.
+
+Second, we define \emph{how} we ask the expert about each target quantity by selecting an elicitation technique. In our framework, an elicitation technique is a function $f_j$, with $j=1,\ldots,J$, that is applied to a target quantity $z_i$. Typical examples are moment-, quantile-, and histogram-based elicitation \citep{stefan2022practical}. Applying the elicitation techniques to the target quantities gives a set of \emph{elicited statistics}, $\{t_m(\lambda)\}$, where $t_m(\lambda) = f_j(z_i)$ and each index $m$ refers to one pair $(i,j)$ of a target quantity and its elicitation technique. In the following, we sometimes omit the explicit dependence on $\lambda$ and simply write $t_m$ instead of $t_m(\lambda)$. Depending on the elicitation technique, $t_m$ is a single value or a vector of values. 
+As an example, suppose that we want to ask the expert about the outcome for one category of a categorical predictor, i.e., $z = y\mid \text{cat}$. We could ask the expert for the $25\%, 50\%$, and $75\%$ quantiles of the corresponding prior predictive distribution. The elicited statistic is then the vector $t = (Q_{25\%}(z), \, Q_{50\%}(z), \, Q_{75\%}(z))$, where $Q_{q}(z)$ denotes the $q$-quantile of $z$.
+
+\subsection{Expert-elicited and model-implied statistics}
+\label{subsec:expert-elicited-and-model-implied-statistics}
+Once we have specified the target quantities and elicitation techniques, we ask the domain expert for the values of the elicited statistics. The answers are the expert-elicited statistics, denoted by $\{\hat t_m\}_{m=1}^T$, where $T$ is the number of elicited statistics. 
+We obtain the corresponding set of model-implied statistics, denoted by $\{t_m\}_{m=1}^T$, by simulating from the generative model and applying the elicitation techniques $f_j$ to the simulated target quantities $z_i$.
+
+To assess how well the expert-elicited statistics $\{\hat{t}_m\}$ and the model-implied statistics $\{t_m\}$ agree, we use a discrepancy measure $\mathcal{D}_m(t_m(\lambda), \hat{t}_m)$ for $m=1,\ldots,T$. The discrepancy measure can differ between the statistics, depending on their type and scale. 
+We multiply each discrepancy by a weight $w_m$ and refer to the result as a \emph{loss component} $\ell_m(\lambda)$, or simply $\ell_m$. The total loss is the sum of all loss components. It is thus a \emph{multi-objective loss function} that quantifies the overall mismatch between the expert-elicited and the model-implied statistics:
+\begin{equation}\label{eq:total-loss}
+    \mathcal L(\lambda) = \sum_{m=1}^T  \underbrace{w_m\cdot \mathcal D_m\left(t_m(\lambda), \hat t_m\right)}_{\ell_m(\lambda)}.
+\end{equation}
+Finding a hyperparameter vector $\lambda$ for which the model-implied statistics agree with the expert-elicited statistics becomes the optimization problem
+\begin{equation}\label{eq:loss}
+    \lambda^*= \arg\min_\lambda \mathcal L(\lambda),
+\end{equation}
+in which we search for the hyperparameter values $\lambda^*$ that minimize the multi-objective loss function.
+
+As described above, the elicited information can be insufficient to find a unique hyperparameter vector, especially if we ask only about the outcome variable. The resulting prior distributions are then under-constrained. In some cases, they are even degenerate, that is, they collapse toward a point mass. Such priors are usually not plausible and to prevent them, we can add a regularization term to the total loss. Following the idea of \citet{manderson2023translating}, we use the negative mean log standard deviation of the $P$ marginal priors as the regularization term:
+\begin{equation}\label{eq:penalty}
+    \mathcal L_\kappa(\lambda) = \mathcal L(\lambda) - \kappa\,\frac{1}{P}\sum_{p=1}^P \log \text{SD}_\lambda(\theta_p),
+\end{equation}
+where $\text{SD}_\lambda(\theta_p)$ is the standard deviation of $\theta_p$ under the prior $p_\lambda(\theta)$ and $\kappa \geq 0$ controls the strength of the penalty. We then minimize $\mathcal L_\kappa$ instead of $\mathcal L$. For $\kappa=0$, the two are identical.
+
+\subsection{Prior hyperparameter optimization}
+\label{subsec:prior-hyperparameter-optimizsation}
+To minimize the total loss (Equation~\ref{eq:total-loss}, or Equation~\ref{eq:penalty} if we use the penalty), we use an iterative procedure. Given the current hyperparameters $\lambda$, we sample from the prior distribution $p_{\lambda}(\theta)$ and compute the set of model-implied statistics $\{t_m(\lambda)\}$ from these samples. We then compare them with the expert-elicited statistics and update the hyperparameters based on the resulting loss. These steps are repeated until a stopping condition is reached. For updating the hyperparameters, our framework supports two types of algorithms.
+
+\paragraph{Gradient-based optimization} Mini-batch stochastic gradient descent (SGD) computes the gradient of the loss function with respect to the hyperparameter vector~$\lambda$ and iteratively updates $\lambda$ in the direction opposite to the gradient \citep{goodfellow2016deep}.
+We compute the gradients via automatic differentiation, using the explicit or implicit reparameterization trick \citep{kingma2014auto,figurnov2018implicit}. SGD scales to a large number of hyperparameters and is therefore the method of choice for non-parametric priors, where $\lambda$ contains the weights of a neural network. However, we need to be able to differentiate through the simulation from the generative model, and the solution can depend on the initial values of $\lambda$.
+
+\paragraph{Gradient-free optimization} Parametric priors typically have only a few hyperparameters, so we can also minimize the loss with the covariance matrix adaptation evolution strategy \citep[CMA-ES;][]{hansen2001completely}. In each iteration (called a \emph{generation}), CMA-ES samples a population of candidate vectors from a multivariate normal search distribution, evaluates the loss for each candidate, and uses the ranking of the candidates to adapt the mean, step size, and covariance matrix of the search distribution. As CMA-ES needs only the loss values, the generative model does not have to be differentiable, which is particularly useful for models with a discrete likelihood. To reduce the risk that the search ends in a poor region of the loss surface, a stalled search can be restarted with an increased population size \citep{auger2005restart}.
+
+\subsection{Evaluation of the learned prior distributions}
+\label{subsec:evaluation-learned-prior}
+We evaluate the results in two steps. First, we monitor the learning process to check whether the optimization worked as expected. Then, we inspect the learned prior distributions to check whether they are plausible. We discuss the techniques here in general terms and provide examples in Sections~\ref{sec:software} and~\ref{sec:case-study}.
+
+\paragraph{Monitoring the learning process}
+A good first step is to look at the trajectory of the total loss and of the individual loss components. Ideally, the total loss decreases and eventually stabilizes.
+The \emph{individual} loss components can temporarily increase before they decrease, in particular if the objectives within the multi-objective loss function are in conflict. The shape and slope of the trajectory tell us something about the effectiveness of the optimization procedure. For example, in gradient-based optimization, a very steep slope may indicate that the learning rate is too large, which can cause the optimizer to overshoot local or global minima. If the learning rate is too small, on the other hand, the hyperparameters hardly change per iteration, so that the optimization converges slowly \citep{buduma2017fundamentals}.
+
+Besides the loss, we can also look at the trajectory of the hyperparameters $\lambda$. Ideally, each hyperparameter converges to a specific value. However, looking at every hyperparameter is not practical for non-parametric priors, where $\lambda$ consists of all weights of a neural network.
+In this case, it is easier to monitor summary characteristics of the prior distribution, such as the location (e.g., mean), the scale (e.g., variance), the skewness, or the correlations between the marginal priors.
+
+In both cases, a trajectory that does not converge or that remains highly variable may point to a problem in the learning process. The reason can be an inappropriate setting of the optimization algorithm (e.g., the learning rate), or elicited statistics that do not contain enough information to constrain the prior.
+
+Another useful diagnostic is to compare the expert-elicited statistics with the final model-implied statistics. The individual loss components already quantify the discrepancy between the two, but they are difficult to interpret on their own, as the remaining loss depends on the number of prior samples and on the scale of the target quantities. If we compare the statistics directly on their original scale, it is easier to see whether a mismatch is relevant. A match between the expert-elicited statistics and the model-implied statistics indicates that the optimization was successful, while a mismatch can point to a problem in the optimization process or to a conflict within the elicited information. If the answers of the expert are inconsistent, the generative model cannot reproduce all of them.
+
+\paragraph{Inspecting the learned prior distributions}
+If the optimization shows no unexpected behavior, the next step is to check the learned prior distributions, for example by plotting the marginal priors and by inspecting the correlations between the model parameters. 
+
+As the elicited statistics are typically not sufficient to find a unique hyperparameter vector $\lambda^*$, there exists a set of equally valid solutions, $\{\lambda^*_k\}_{k=1}^K$, that match the elicited statistics $\{\hat{t}_m\}$. In other words, there exists a set of prior distributions $\{p_{\lambda^*_k}(\theta)\}_{k=1}^K$ that are equally consistent with the expert-elicited statistics.
+To get an impression of how different these prior distributions are, we can run the optimization multiple times (\emph{replications}) with different random seeds or initial values and compare the resulting priors. This is basically like sampling from the space of possible prior distributions.
+
+Visualizing the learned priors allows us to check, together with the domain expert, whether they are plausible. If any of the learned priors are implausible, we should add further constraints or elicited statistics to the loss function. If all of them are plausible, we can either select a single prior or average over the set of plausible priors. The averaged prior has the advantage that it reflects part of the uncertainty in the prior specification process.
+
+\section{Software}\label{sec:software}
+The \proglang{Python} package \pkg{elicito} implements our simulation-based prior elicitation framework, as introduced in \citet{bockting2023simulation, bockting2024expert}. We first give an overview of the implementation (Section~\ref{subsec:overview-implementation}) and of the computational algorithm (Section~\ref{subsec:computational-algorithm}). We then go through the four stages of the elicitation process and explain how to use the package in each stage (Sections~\ref{subsec:setup-stage} to~\ref{subsec:evaluation-stage}).
+
+\subsection{Overview of the implementation}
+\label{subsec:overview-implementation}
+\pkg{elicito} is released under the open-source Apache 2.0 license. It is available on PyPI (\url{https://pypi.org/project/elicito/}), and releases are also distributed via conda-forge (\url{https://anaconda.org/conda-forge/elicito}). The documentation can be found on Read the Docs (\url{https://elicito.readthedocs.io}) and the code on GitHub (\url{https://github.com/florence-bockting/elicito}), where we also welcome issues and contributions. The package supports \proglang{Python} versions 3.12 and 3.13 and can be installed via
+\begin{CodeChunk}
+    \begin{CodeInput}
+    pip install "elicito[full]"
+    \end{CodeInput}
+\end{CodeChunk}
+The option \code{full} includes the optional dependencies for plotting and for the support of \pkg{PyMC} models. 
+
+\pkg{elicito} builds on established packages of the scientific \proglang{Python} ecosystem. Simulations and automatic differentiation are based on \pkg{JAX} \citep{jax2018github}, probability distributions are provided by \pkg{NumPyro} \citep{phan2019composable}, neural networks by \pkg{Equinox} \citep{kidger2021equinox}, gradient-based optimizers by \pkg{Optax} \citep{deepmind2020jax}, and CMA-ES by \pkg{pycma} \citep{hansen2019pycma}. Results are stored in the labeled data structures of \pkg{xarray} \citep{hoyer2017xarray}.
+
+The main entry point for the user is the \code{Elicit} class, in which the entire elicitation procedure is specified. The first three arguments define the elicitation problem:
+\begin{itemize}
+    \item \code{model}: Defines the generative model, either as a \proglang{Python} function or as a \pkg{PyMC} model (experimental).
+    \item \code{targets}: Defines the elicited statistics in terms of target quantities and corresponding elicitation techniques. Specifies the discrepancy measure and weight used for the associated loss component.
+    \item \code{parameters}: Specifies assumptions regarding the prior distributions over the model parameters.
+\end{itemize}
+All other arguments are optional and control how the prior distributions are learned:
+\begin{itemize}
+    \item \code{network}: Specifies the architecture of the deep generative model; required only when using non-parametric prior distributions.
+    \item \code{optimizer} and \code{cmaes}: Specify the optimization algorithm and the settings of CMA-ES.
+    \item \code{initializer}: Defines the initialization strategy for the hyperparameters; used only for parametric prior distributions in combination with a gradient-based optimizer.
+    \item \code{seeds}, \code{epochs}, \code{B}, and \code{num_samples}: Specify the random seed of each replication, the computational budget, the batch size, and the number of prior samples.
+    \item \code{kappa}: Specifies the weight of the penalty in Equation~\ref{eq:penalty}.
+    \item \code{pool}: Specifies how the information of a panel of experts is pooled (experimental).
+\end{itemize}
+The expert information is not part of the \code{Elicit} class, but is passed to the \code{fit()} method. In this way, the elicitation method is separated from the data of a particular expert, and we can complete the setup before we consult the expert.
+
+In the following, we assume these imports:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    import jax
+    import jax.numpy as jnp
+    import numpyro.distributions as dist
+    import optax
+
+    import elicito as el
+    \end{CodeInput}
+\end{CodeChunk}
+
+\subsection{Computational algorithm}
+\label{subsec:computational-algorithm}
+In each iteration, \pkg{elicito} draws $S$ samples from the prior, simulates from the generative model, and computes the total loss. This forward simulation is identical for both types of optimization algorithms. Only the update of the hyperparameters differs. The implementation processes a batch of $B$ such simulations at once, so all computational objects have an additional dimension of size $B$. For quantiles and correlations, \pkg{elicito} first averages the model-implied statistics over the batches and then computes the discrepancy, such that the sampling error of a single batch does not add to the loss. For the other elicitation techniques, the discrepancy is computed for each batch and then averaged. The complete algorithm can be found as pseudo-code in Appendix~\ref{app:algorithm}.
+
+\subsection{Setup stage}
+\label{subsec:setup-stage}
+In the \emph{setup stage}, we define the generative model, the assumptions about the prior distributions, and the target quantities together with their elicitation techniques. The \code{Elicit} class has one argument for each of them: \code{model}, \code{parameters}, and \code{targets}. We explain these arguments in the following subsections.
+
+\subsubsection{Generative model}
+\label{subsubsec:generative-model}
+The generative model is a \proglang{Python} function that simulates data for a \emph{single} draw of the model parameters. The prior is not part of this function, but is specified separately (see Section~\ref{subsubsec:model-parameters}). It receives the model parameters by name and a random \code{key}, which \pkg{JAX} needs for generating random numbers, and returns a dictionary with the names and values of the model-derived quantities. The user does not have to think about batches or prior samples, because \pkg{elicito} vectorizes the function over all draws.
+
+As an example, consider a simple normal regression model with outcome $y$ and predictor $X$:
+\begin{align*}
+    \mu &= \beta_0 + \beta_1 X\\
+    y &\sim \text{Normal}(\mu,\sigma).
+\end{align*}
+Here, $\beta_0$ is the intercept, $\beta_1$ the slope, $\mu$ the linear predictor term, and $\sigma$ the standard deviation of the random noise.
+In \proglang{Python}, this model can be written as
+\begin{CodeChunk}
+    \begin{CodeInput}
+    X = jnp.array([-1.0, 0.0, 1.0])
+
+    def model(beta0, beta1, sigma, *, key):
+        # compute linear predictor term
+        mu = beta0 + beta1 * X
+        # sample prior predictions from likelihood
+        y = dist.Normal(mu, sigma).sample(key)
+        return dict(y=y, mu=mu)
+    \end{CodeInput}
+\end{CodeChunk}
+Since the generative model is a regular function, we can test it before we use it for the elicitation, for example with \code{model(beta0=5.0, beta1=2.0, sigma=7.0, key=jax.random.key(0))}.
+
+\paragraph{Special case: Discrete random variables}
+Whether we have to modify the generative model for a discrete likelihood depends on the optimization algorithm. CMA-ES does not use gradients, so we can sample the discrete random variable directly:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    TRIALS = 30
+
+    def model_binomial(beta0, beta1, *, key):
+        p = jax.nn.sigmoid(beta0 + beta1 * X)
+        return dict(y=dist.Binomial(TRIALS, probs=p).sample(key))
+    \end{CodeInput}
+\end{CodeChunk}
+With mini-batch SGD, however, we need to compute gradients at each step of the computational graph, which is generally not possible for discrete random variables \citep[for a detailed discussion, see][]{bockting2023simulation}. One solution is to approximate the discrete random variable with a continuous distribution, for example with the Gumbel-Softmax trick \citep{maddison2017concrete, jang2017categorical, joo2020generalized}, which is available in \pkg{elicito} as \code{el.utils.gumbel_softmax_trick()}. Compared to the previous example, only the line marked with \code{>}\code{>} changes:
+\begin{CodeChunk}
+    \begin{CodeInput}
+       def model_smooth(beta0, beta1, *, key):
+           p = jax.nn.sigmoid(beta0 + beta1 * X)
+    >>     y = el.utils.gumbel_softmax_trick(
+               dist.Binomial(TRIALS, probs=p), TRIALS, key=key, temp=0.1
+           )
+           return dict(y=y)
+    \end{CodeInput}
+\end{CodeChunk}
+The first argument is the discrete likelihood and the second argument is the largest count considered by the approximation. For double-bounded distributions, this is the upper bound. For lower-bounded distributions, such as the Poisson distribution, it is the threshold at which the distribution is truncated. The softmax temperature \code{temp} controls a trade-off: A high temperature yields smooth samples, whose variance is typically smaller than the variance of the discrete random variable, while a low temperature yields noisier gradients. 
+
+\paragraph{\pkg{PyMC} models}
+Users who already have a \pkg{PyMC} model \citep{pymc2023} can pass it to the \code{model} argument instead of a \proglang{Python} function. This feature is still experimental, and we describe it in Appendix~\ref{app:pymc}.
+
+\subsubsection{Model parameters}\label{subsubsec:model-parameters}
+Once we have defined the generative model, we specify our assumptions about the prior distributions of the model parameters. The \code{parameters} argument takes a dictionary, in which each key is the name of a model parameter and each value is created with the \code{el.prior()} function. 
+
+For a \emph{parametric prior}, we need to provide the distribution family and names for its hyperparameters. For the regression model from above, independent parametric priors look as follows:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    parameters = {
+        "beta0": el.prior(dist.Normal, loc="mu0", scale="sigma0"),
+        "beta1": el.prior(dist.Normal, loc="mu1", scale="sigma1"),
+        "sigma": el.prior(dist.HalfNormal, scale="sigma2"),
+    }
+    \end{CodeInput}
+\end{CodeChunk}
+The first argument of \code{el.prior()} is a distribution family of \pkg{NumPyro}. The keyword arguments are the input parameters of this family. A string means that the hyperparameter should be learned, and gives it a name. A number means that the value is fixed. For example, \code{el.prior(dist.Normal, loc="mu0", scale=1.0)} learns only the location of the normal distribution.
+
+\pkg{elicito} infers the constraints of the hyperparameters from the distribution family. In the example above, \code{sigma0}, \code{sigma1}, and \code{sigma2} are constrained to be positive, because they are scale parameters. The \code{el.hyper()} function provides additional options: The arguments \code{lower} and \code{upper} define custom bounds, and the argument \code{shared} allows several prior distributions to share a hyperparameter. Sharing means that these prior distributions use the same trainable variable, so there are fewer hyperparameters to learn. In the following example, we assume the same uncertainty for both regression coefficients:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    scale = el.hyper("s", shared=True)
+    parameters_shared = {
+        "beta0": el.prior(dist.Normal, loc="mu0", scale=scale),
+        "beta1": el.prior(dist.Normal, loc="mu1", scale=scale),
+        "sigma": el.prior(dist.HalfNormal, scale="sigma2"),
+    }
+    \end{CodeInput}
+\end{CodeChunk}
+
+For a \emph{non-parametric joint prior}, we use \code{el.prior()} without a distribution family. We only specify constraints on the domain of the model parameters, using the \code{lower} and \code{upper} arguments:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    parameters_joint = {
+        "beta0": el.prior(),
+        "beta1": el.prior(),
+        "sigma": el.prior(lower=0.0),
+    }
+    \end{CodeInput}
+\end{CodeChunk}
+
+The implementation of the constraints closely follows \proglang{Stan} \citep{carpenter2017stan}. 
+For double-bounded variables, we use the inverse of the log-odds transformation. For variables with either a lower or an upper bound, we use a softplus transformation, which is different from the exponential transformation in \proglang{Stan}. The reason is that the softplus transformation grows only linearly for large values, such that a large step on the unconstrained scale does not lead to an extreme hyperparameter value.
+
+\subsubsection{Target quantities and elicitation techniques}
+\label{subsubsec:targets}
+The target quantities and their elicitation techniques are specified in the \code{targets} argument. It takes a list, in which each element is created by one of four functions. Each function represents one elicitation technique:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    # quantiles of the target quantity
+    el.quantiles(name, probs=(0.05, 0.5, 0.95))
+
+    # samples of the target quantity as is
+    el.identity(name)
+
+    # pairwise correlations between the model parameters
+    el.correlation(name)
+
+    # user-defined elicitation technique
+    el.custom(name, func, loss)
+    \end{CodeInput}
+\end{CodeChunk}
+
+\paragraph{Target quantities}
+As introduced in Section~\ref{subsec:target-quantities-and-elicited-statistics}, a target quantity is a function of the model parameters and the simulated data, $z_i = c_i(\theta, y)$. There are two ways to implement the function $c_i$. The first is to compute the target quantity $z_i$ within the generative model and to return it in the output dictionary. In this case, the argument \code{name} must match the key of the dictionary. For example, the following model returns the linear predictor term \code{mu}, so we can use it directly as a target quantity:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    def model(beta0, beta1, sigma, *, key):
+        mu = beta0 + beta1 * X
+        return dict(mu=mu)
+
+    el.quantiles("mu", probs=(0.05, 0.5, 0.95))
+    \end{CodeInput}
+\end{CodeChunk}
+
+The second is to write a separate function and pass it to the argument \code{output}, which keeps the transformation out of the generative model. For example, suppose that we are interested in the coefficient of determination, that is, the proportion of variance explained by the predictor, $R^2=\text{Var}(\mu)/(\text{Var}(\mu)+\text{Var}(y-\mu))$ \citep{gelman2019r}. The model returns \code{y} and \code{mu}, and the function computes $R^2$ from them:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    def model(beta0, beta1, sigma, *, key):
+        mu = beta0 + beta1 * X
+        y = dist.Normal(mu, sigma).sample(key)
+        return dict(y=y, mu=mu)
+
+    def r_squared(y, mu):
+        var_mu = jnp.var(mu)
+        return var_mu / (var_mu + jnp.var(y - mu))
+
+    el.quantiles("R2", output=r_squared, probs=(0.05, 0.5, 0.95))
+    \end{CodeInput}
+\end{CodeChunk}
+The names of the input arguments, \code{y} and \code{mu}, must match the keys of the output dictionary. Like the generative model, the function is written for a single draw. If we are only interested in a part of a model output, we can extract it with the argument \code{select}. For example, \code{el.quantiles("y_low", output="y", select=0)} refers to the outcome at the first value of the predictor.
+
+\paragraph{Elicitation techniques}
+The function \code{el.quantiles()} computes quantiles of the target quantity for the probabilities provided by \code{probs}. Since we compute the quantiles from a finite number of prior samples, we use the approximately median-unbiased estimator recommended by \citet{hyndman1996sample}. The function \code{el.identity()} returns the target quantity without applying any transformation. The function \code{el.correlation()} computes the correlations between the model parameters. Finally, with \code{el.custom()} users can implement their own elicitation techniques.
+
+\paragraph{Discrepancy measure and weight}
+Each model-implied statistic is compared with its expert-elicited counterpart, using a discrepancy measure and a weight $w_m$ (see Section~\ref{subsec:expert-elicited-and-model-implied-statistics}). All four functions have the arguments \code{loss} and \code{weight} for this purpose. Currently, \pkg{elicito} includes two discrepancy measures: the $L_2$ loss (\code{el.losses.L2}), defined as the Euclidean norm of the difference between both statistics, and a squared, biased maximum mean discrepancy loss \citep[MMD;][]{gretton2012kernel} (\code{el.losses.MMD2}), which supports both energy and Gaussian kernels. By default, the MMD loss with an energy kernel is used for \code{el.quantiles()} and \code{el.identity()}, and the $L_2$ loss for \code{el.correlation()}. Users can also provide their own discrepancy functions.
+
+Putting everything together, a complete specification of the \code{targets} argument looks as follows:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    targets = [
+        el.quantiles("y_low", output="y", select=0, probs=(0.25, 0.5, 0.75)),
+        el.quantiles("y_high", output="y", select=2, probs=(0.25, 0.5, 0.75)),
+        el.quantiles("R2", output=r_squared, loss=el.losses.L2, weight=0.5),
+    ]
+    \end{CodeInput}
+\end{CodeChunk}
+
+\subsection{Elicitation stage}
+\label{subsec:elicitation-stage}
+Once we have defined the elicited statistics, we can ask the expert. We store the answers in a dictionary, whose keys are the names of the targets:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    expert_data = {
+        "y_low": [-1.6, 3.0, 7.6],
+        "y_high": [2.4, 7.0, 11.6],
+        "R2": [0.001, 0.15, 0.96],
+    }
+    \end{CodeInput}
+\end{CodeChunk}
+\pkg{elicito} checks the expert data before the optimization starts and raises an informative error if, for example, a target is missing or the number of quantiles does not match the specification.
+
+For a panel of experts, we provide a dictionary of such dictionaries, with the names of the experts as keys (e.g., \code{\{"expert 1": \{...\}, "expert 2": \{...\}\}}). The panel can be of any size.
+
+In methodological research, it is often useful to simulate an expert whose prior distribution is known. The function \code{el.expert.simulator()} does this by computing the elicited statistics that follow from a predefined prior distribution. It is also a good way to test a setup before consulting a domain expert.
+
+\subsection{Fitting stage}
+\label{subsec:fitting-stage}
+In the \emph{fitting stage}, we minimize the total loss in order to learn the hyperparameters $\lambda$ of the prior distributions that agree with the expectations of the expert. The argument \code{network} determines which type of prior is learned: If a network is specified, \pkg{elicito} learns a non-parametric joint prior, otherwise it learns a univariate parametric prior for each model parameter. 
+
+\subsubsection{Optimization procedure}
+By default (\code{optimizer="auto"}), CMA-ES is used for parametric priors and the Adam optimizer \citep{kingma2015adam} for non-parametric priors. This default can be changed with the \code{optimizer} argument. Both algorithms work on the unconstrained scale of the hyperparameters.
+
+\paragraph{CMA-ES}
+CMA-ES is only available for parametric priors. If a run improves its best loss by less than 1\% within ten generations, we consider it as stalled and restart it with twice the population size. All runs share the computational budget defined by the argument \code{epochs}, which is here the total number of forward simulations. In each replication, the search starts at zero on the unconstrained scale. This means that the replications differ only in their random numbers and not in their starting point. The initial step size, the population size, and the use of restarts can be changed with the \code{cmaes} argument, for instance \code{cmaes=dict(sigma0=1.0, popsize=16)}.
+
+\paragraph{Gradient-based optimization}
+For gradient-based optimization, users can choose any optimizer from \pkg{Optax}, including learning rate schedules and gradient clipping. The following example shows an Adam optimizer with a cosine decay learning rate schedule, in which we also clip the global norm of the gradient:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    optimizer = optax.chain(
+        optax.clip_by_global_norm(1.0),
+        optax.adam(optax.cosine_decay_schedule(0.1, decay_steps=600)),
+    )
+    \end{CodeInput}
+\end{CodeChunk}
+Here, the \code{epochs} argument is the number of gradient steps. If the loss or the gradient of a step is not finite, \pkg{elicito} skips this step and halves the size of the subsequent steps.
+
+\subsubsection{Initialization and deep generative model}
+If we learn a parametric prior with a gradient-based optimizer, we need initial values for the hyperparameters $\lambda$. These are specified in the \code{initializer} argument with the function \code{el.initializer()}, which supports three strategies: (1) setting an initial value for each hyperparameter by hand, (2) sampling a set of candidates from a predefined region (randomly, by Latin hypercube sampling, or as a Sobol sequence; \citealp{sobol1967distribution}) and selecting the candidate with the lowest loss, and (3) searching for a suitable starting value with a gradient-free algorithm (i.e., Nelder-Mead or CMA-ES). For example, the following initializer uses 32 candidates of a Sobol sequence:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    initializer = el.initializer(
+        method="sobol",
+        iterations=32,
+        distribution=el.initializers.uniform(mean=0.0, radius=1.0),
+    )
+    \end{CodeInput}
+\end{CodeChunk}
+
+For non-parametric priors, we use a deep generative model to represent the joint prior distribution. Currently, \pkg{elicito} supports normalizing flows (NFs), which transform samples from a simple base distribution into samples from a complex distribution by a sequence of invertible functions \citep{papamakarios2021normalizing, kobyzev2020normalizing}. An NF can be specified as follows:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    network = el.flow(num_layers=3, width=128, depth=2)
+    \end{CodeInput}
+\end{CodeChunk}
+The base distribution is a standard multivariate normal distribution. The flow consists of \code{num_layers} affine coupling layers \citep{dinh2016density}, each of which scales and shifts its input by learned constants \citep[ActNorm;][]{kingma2018glow}, permutes the dimensions, and then scales and shifts each half of the dimensions conditional on the other half. The scales and shifts are computed by neural networks with \code{depth} hidden layers of \code{width} units and ReLU activation functions. The output layers of these networks are initialized to zero, such that each coupling transformation is the identity function at the beginning of the training. This is why no \code{initializer} is needed.
+
+\subsubsection{Learning of prior distributions}
+Once we have specified all components, we create an instance of the \code{Elicit} class, which we call \code{eliobj} in the following, and start the learning with the \code{fit()} method:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    eliobj = el.Elicit(
+        model,
+        targets,
+        parameters,
+        seeds=(1, 2, 3, 4),
+        epochs=1600,
+        kappa=0.1,
+    )
+    fit = eliobj.fit(expert_data)
+    \end{CodeInput}
+\end{CodeChunk}
+In this example, we run four replications in parallel, one for each seed, such that we can see how much the learned priors vary (see Section~\ref{subsec:evaluation-learned-prior}). By default, the model-implied statistics are computed from 200 prior samples with a batch size of 128.
+
+When we create an \code{eliobj}, the generative model is run once, so errors in the specification show up before the optimization starts. Printing the \code{eliobj} shows a summary of the specification, including the shapes of all target quantities and elicited statistics. If we want to change one or more arguments later, we can use the method \code{eliobj.update()} and do not have to specify everything again.
+
+Support for panels of experts is still experimental (see Appendix~\ref{subsec:panel}). The argument \code{pool} specifies how the information of the experts is pooled: No pooling (\code{pool=None}, the default), complete pooling (\code{pool="complete"}), or partial pooling. Partial pooling is defined via the function \code{el.partial()}, for example \code{pool=el.partial(over=["mu0", "mu1"])}. The argument \code{over} names the hyperparameters that differ between experts. All other hyperparameters are shared. The disagreement $\tau$ is estimated, unless we specify it with the argument \code{tau}. Pooling is currently restricted to parametric priors.
+
+\subsection{Evaluation stage}
+\label{subsec:evaluation-stage}
+The \code{fit()} method returns a \code{Fit} object, or a \code{Panel} object if a panel of experts is provided. Both objects offer methods to inspect the results.
+
+\paragraph{Numerical summaries}
+Printing the \code{fit} object shows the learned hyperparameters, a summary of the marginal priors, the expert-elicited statistics next to the model-implied statistics, and the final value of each loss component. The same information is available via \code{fit.summary()}. By default, we show the replication with the lowest final loss. Furthermore, \code{fit.hyperparameters()} returns the learned hyperparameter values of a parametric prior, and \code{fit.sample()} generates new samples from the learned prior, the generative model, the target quantities, and the elicited statistics.
+
+The complete training history and the final results are stored in \code{fit.results}. To keep the results small, we do not store the samples from the prior and the generative model, because they can be reproduced from the learned hyperparameters or weights.
+
+\paragraph{Graphical summaries}
+All plots are methods of \code{fit.plot}. The learning process can be monitored with
+\begin{itemize}
+    \item \code{loss()}: trajectory of the total loss and the individual loss components;
+    \item \code{hyperparameter()}: trajectory of each hyperparameter of a parametric prior;
+    \item \code{marginals()}: trajectory of the means and standard deviations of a non-parametric prior.
+\end{itemize}
+The learned priors can be evaluated with
+\begin{itemize}
+    \item \code{elicits()}: comparison between model-implied and expert-elicited statistics;
+    \item \code{prior_marginals()} and \code{prior_joint()}: marginal and joint prior distributions;
+    \item \code{priorpredictive()}: distribution of a target quantity under the learned prior;
+    \item \code{prior_averaging()}: weighted average of the priors learned in all replications, in which the replication with the lowest loss receives the largest weight.
+\end{itemize}
+
+\paragraph{Saving and loading}
+We can save the results with \code{eliobj.save()} as a netCDF file, which includes only data and no code. To load a saved fit, we therefore need to create the \code{eliobj} again and pass it to the function \code{el.load()} together with the file name:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    eliobj.save(file="results/m1")
+
+    # in a new session, after eliobj has been created again
+    fit = el.load("results/m1.nc", eliobj)
+    \end{CodeInput}
+\end{CodeChunk}
+We chose this approach because it avoids the security and compatibility issues of serialized \proglang{Python} objects. When loading a file, \pkg{elicito} checks that the priors, the targets, and the network of the \code{eliobj} match those of the file. It cannot detect, however, whether the code of the generative model or of another user-defined function has changed.
+
+\section{Examples}
+\label{sec:case-study}
+In this section, we show how to use \pkg{elicito} in two examples, which are both based on the same regression model. We start with independent parametric prior distributions, and then explain what changes if we want to learn a non-parametric joint prior distribution. An additional example with a panel of experts is given in Appendix~\ref{subsec:example-3}. The examples build on the tutorials in the documentation of \pkg{elicito}, which also includes case studies with published models of risk taking, memory retention, and human growth. We computed all results with version~0.11.0 on a laptop with an Intel Core Ultra~5 235H processor (14~cores), using the CPU only.
+
+In both examples, we simulate the expert. This means that we define a prior distribution that represents the expectations of the expert and use it to compute the elicited statistics. The learning algorithm sees only these statistics. Our aim here is to show the workflow. For a systematic evaluation of the method, we refer to the case studies and simulation studies in \citet{bockting2023simulation} and \citet{bockting2024expert}.
+
+\subsection{Example 1: Independent parametric priors}
+\label{subsec:example-1}
+We consider a linear regression model with a normally distributed likelihood and a continuous predictor $X$. The model has three parameters, $\theta = (\beta_0, \beta_1, \sigma)$: the intercept $\beta_0$, the slope $\beta_1$, and the residual standard deviation~$\sigma$. The likelihood is
+\begin{align*}
+    y_n &\sim \text{Normal}(\beta_0 + \beta_1X_n, \sigma),
+\end{align*}
+where $y_n$ is the outcome at the predictor value $X_n$. 
+In this first example, we assume independent parametric prior distributions for the model parameters: normal priors for the regression coefficients and a half-normal prior for the residual standard deviation $\sigma$,
+\begin{align*}\tag{$\mathcal P_\text{parametric}$}
+\begin{split}
+    \beta_0 &\sim \text{Normal}(\mu_0, \sigma_0)\\
+    \beta_1 &\sim \text{Normal}(\mu_1, \sigma_1)\\
+    \sigma &\sim \text{HalfNormal}(\sigma_2).
+\end{split}
+\end{align*}
+The goal is therefore to learn five hyperparameters, $\lambda=(\mu_0, \sigma_0, \mu_1, \sigma_1, \sigma_2)$.
+
+Next, we decide what we want to ask the domain expert. We assume that the expert can tell us something about the outcome at a low, a medium, and a high value of the predictor, denoted as $y \mid X_n$ for $n = 0, 1, 2$. In addition, we ask about the coefficient of determination ($R^2$), that is, the proportion of variance explained by the predictor. These four quantities are our \emph{target quantities} $z_1,\ldots,z_4$. 
+We use quantile-based elicitation for all of them: We ask the expert for the 5\%, 25\%, 50\%, 75\%, and 95\% quantiles of the outcome at each value of the predictor, and for the 5\%, 50\%, and 95\% quantiles of $R^2$. This gives us four \emph{elicited statistics}, $t_1,\ldots,t_4$, where
+\begin{align*}
+    t_{1} &= (Q_{5\%}(z_1), Q_{25\%}(z_1), Q_{50\%}(z_1), Q_{75\%}(z_1), Q_{95\%}(z_1)) \quad \text{with }z_1=y \mid X_0, \\ 
+    &\ldots \\
+    t_{4} &= (Q_{5\%}(z_4), Q_{50\%}(z_4), Q_{95\%}(z_4)) \quad \text{with }z_4=R^2.
+\end{align*}
+To learn the five hyperparameters $\lambda$, we search for values that minimize the discrepancy between the expert-elicited and the model-implied statistics. In the following, we show how to specify this setup in \pkg{elicito}.
+
+\subsubsection{Generative model}
+The generative model simulates the outcome at the three values of the predictor for one draw of the model parameters. It returns the outcome at each value of the predictor as a separate entry, and also the quantities that we need for computing $R^2$.
+\begin{CodeChunk}
+    \begin{CodeInput}
+    X = jnp.array([0.84, 1.68, 2.51])
+
+    def model(beta0, beta1, sigma, *, key):
+        # linear predictor
+        epred = beta0 + beta1 * X
+        # data-generating model
+        ypred = dist.Normal(epred, sigma).sample(key)
+        return dict(y_X0=ypred[0], y_X1=ypred[1], y_X2=ypred[2],
+                    ypred=ypred, epred=epred)
+    \end{CodeInput}
+\end{CodeChunk}
+
+\subsubsection{Prior specifications}
+To implement the prior assumptions $\mathcal{P}_\text{parametric}$, we specify a distribution family and the names of the hyperparameters for each model parameter.
+\begin{CodeChunk}
+    \begin{CodeInput}   
+    parameters = {
+        "beta0": el.prior(dist.Normal, loc="mu0", scale="sigma0"),
+        "beta1": el.prior(dist.Normal, loc="mu1", scale="sigma1"),
+        "sigma": el.prior(dist.HalfNormal, scale="sigma2"),
+    }
+    \end{CodeInput}
+\end{CodeChunk}
+
+\subsubsection{Target quantities and elicitation techniques}
+The target quantities $y \mid X_n$ are already part of the output dictionary of the generative model. For $R^2$, we write a custom function that takes the returned values \code{ypred} and \code{epred} as input arguments.
+\begin{CodeChunk}
+    \begin{CodeInput} 
+    def r_squared(ypred, epred):
+        var_epred = jnp.var(epred)
+        var_noise = jnp.var(ypred - epred)
+        return var_epred / (var_epred + var_noise)
+
+    PROBS = (0.05, 0.25, 0.50, 0.75, 0.95)
+
+    targets = [
+        el.quantiles("y_X0", probs=PROBS),
+        el.quantiles("y_X1", probs=PROBS),
+        el.quantiles("y_X2", probs=PROBS),
+        el.quantiles("R2", output=r_squared, loss=el.losses.L2, weight=0.5),
+    ]
+    \end{CodeInput}
+\end{CodeChunk}
+For the quantiles of the outcome, we use the default loss, $\text{MMD}^2$ with an energy kernel, and a weight of one. For $R^2$, we use the $L_2$ loss and a weight of $0.5$. We do not specify the probabilities for $R^2$, because the three quantiles are the default of \code{el.quantiles()}.
+
+\subsubsection{Expert data}
+At this point, we would ask the domain expert. In this example, we simulate an expert with the following prior distributions instead:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    expert_prior = {
+        "beta0": dist.Normal(loc=5.0, scale=1.0),
+        "beta1": dist.Normal(loc=2.0, scale=1.0),
+        "sigma": dist.HalfNormal(scale=7.0),
+    }
+    expert = el.expert.simulator(
+        ground_truth=expert_prior, num_samples=10_000
+    )
+    \end{CodeInput}
+\end{CodeChunk}
+With a real expert, we would provide the answers as numbers (see Section~\ref{subsec:elicitation-stage}).
+
+\subsubsection{Fitting and inspection of results}
+To learn the prior distributions, we use CMA-ES, the default algorithm for parametric priors, with a budget of 1600 forward simulations. This leaves enough simulations for a restart if a replication stalls. We run four replications in parallel to see how sensitive the results are to different random seeds. We also use a small weight for the penalty in Equation~\ref{eq:penalty}, such that the prior variances do not collapse.
+\begin{CodeChunk}
+    \begin{CodeInput}
+    eliobj = el.Elicit(
+        model, targets, parameters,
+        seeds=(2025, 2026, 2027, 2028), epochs=1600, kappa=0.1
+    )
+    fit = eliobj.fit(expert)
+    \end{CodeInput}
+\end{CodeChunk}
+All four replications together took 19~seconds. Printing the \code{fit} object gives us a summary of the replication with the lowest loss (we shortened the output):
+\begin{CodeChunk}
+    \begin{CodeInput}
+    > fit
+    \end{CodeInput}
+    \begin{CodeOutput}
+    Method: parametric_prior (1600 epochs)
+    Time: 19.2 s
+    Shown: replication [0] (best)
+
+    Hyperparameters:
+             estimate     rep_sd        min        max
+    mu0          4.95     0.0554       4.88       5.02
+    mu1          2.02     0.0234       1.98       2.03
+    sigma0      0.966      0.192      0.966       1.39
+    sigma1      0.976      0.022      0.944      0.997
+    sigma2       7.04     0.0563       6.92       7.04
+
+    Fit to expert:
+                expert   elicited      error
+    y_X0[0]      -4.89      -4.82     0.0777
+    y_X0[1]       3.83       3.82    -0.0162
+    y_X0[2]        6.7       6.65    -0.0431
+    y_X0[3]       9.54       9.54   -0.00249
+    y_X0[4]       17.8       18.1      0.293
+    ...
+    R2[0]      0.00351    0.00423   0.000719
+    R2[1]        0.165      0.168    0.00389
+    R2[2]        0.981      0.975   -0.00584
+    \end{CodeOutput}
+\end{CodeChunk}
+The columns \code{rep_sd}, \code{min}, and \code{max} show how much the learned hyperparameters vary across the replications. The computing time in the output differs a bit from run to run.
+
+\paragraph{Convergence analyses}
+To check the training, we first look at the trajectory of the total loss and of the individual loss components, one for each elicited statistic. Figure~\ref{fig:plot-loss} shows the results of all replications.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/ex1-loss.png}
+    \caption{Convergence of total loss (left panel) and weighted loss per component (right panel) for all replications of Example~1. The plot is created using \code{fit.plot.loss()}. Each point on the x-axis represents eight forward simulations, which is one generation of the first CMA-ES run. The lines show the best candidate found so far. The loss trajectories of all replications decrease and stabilize at similar values.}
+    \label{fig:plot-loss}
+\end{figure}
+
+% keep this sentence and the figure on the same page
+\Needspace{0.48\textheight}
+We can also look at the convergence of the individual hyperparameters $\lambda$, which is shown in Figure~\ref{fig:plot-hyperparameter}.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/ex1-hyperparameter.png}
+    \caption{Convergence of hyperparameters $\lambda$ for all replications of Example~1. The plot is created using \code{fit.plot.hyperparameter()}. The lines show the best candidate found so far. The flat sections before generation 60 belong to runs that stalled and were then restarted. Afterwards, all replications converge towards similar values. The largest variability is observed for $\sigma_0$.}
+    \label{fig:plot-hyperparameter}
+\end{figure}
+
+Finally, we compare the expert-elicited statistics $\hat{t}_m$ with the model-implied statistics $t_m$ in Figure~\ref{fig:plot-elicits}. If both agree perfectly, all points lie on the dashed diagonal line. In our example, all points lie on or close to this line.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/ex1-elicits.png}
+    \caption{Comparison of expert-elicited and model-implied statistics for all replications of Example~1. The plot is created using \code{fit.plot.elicits()}.}
+    \label{fig:plot-elicits}
+\end{figure}
+
+\paragraph{Learned prior distributions}
+As the learning was successful in all replications, we can now look at the learned prior distributions. Figure~\ref{fig:plot-prior-marginal} shows the marginal prior distribution for each model parameter. 
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/ex1-prior-marginals.png}
+    \caption{Learned marginal prior distributions for all replications of Example~1. The axes show the central 99\% of the draws. The plot is created using \code{fit.plot.prior\_marginals()}.}
+    \label{fig:plot-prior-marginal}
+\end{figure}
+The learned priors are similar but not identical across replications. The learned value for $\sigma_0$ ranges from $0.97$ to $1.39$, where we used a value of $1$ to simulate the expert. Nevertheless, all replications reproduce the expert-elicited statistics closely.
+
+If the differences between these priors matter for the analysis, we should ask the expert for additional information about the regression coefficients. Otherwise, we can select a single prior or compute a weighted average across replications with \code{fit.plot.prior_averaging()}.
+
+\subsection{Example 2: Joint non-parametric prior}
+\label{subsec:example-2}
+In the second example, we keep the regression model but change the assumptions about the prior. We now assume a joint, non-parametric prior distribution of the form
+\begin{align*}\tag{$\mathcal P_\text{non-parametric}$}
+    (\beta_0, \beta_1, \sigma) \sim p_\lambda(\theta).
+\end{align*}
+The hyperparameters $\lambda$ are now the weights of the NF that we use to learn the joint prior density function.
+In the following, we only discuss what is different from the first example. The generative model stays the same.
+
+\paragraph{Prior specifications} 
+For a non-parametric prior, we only need the names of the model parameters and their constraints.
+\begin{CodeChunk}   
+    \begin{CodeInput}
+    parameters_deep = {
+        "beta0": el.prior(),
+        "beta1": el.prior(),
+        "sigma": el.prior(lower=0.0),
+    }
+    \end{CodeInput}
+\end{CodeChunk}
+
+\paragraph{Elicited statistics and expert data}
+We use the same target quantities as in the previous example, but ask for all five quantiles of $R^2$. In addition, we assume that the expert has expectations about the correlation between the model parameters, so we add a target for the correlations. We use the weights to balance the influence of the targets: Without them, the correlations would be the largest loss component as soon as the quantiles of the outcome roughly match, while $R^2$ would have little influence.
+\begin{CodeChunk}
+    \begin{CodeInput}
+    targets_deep = [
+        el.quantiles("y_X0", probs=PROBS),
+        el.quantiles("y_X1", probs=PROBS),
+        el.quantiles("y_X2", probs=PROBS),
+        el.quantiles("R2", output=r_squared, probs=PROBS, weight=10.0),
+        el.correlation("cor", weight=0.1),
+    ]
+    \end{CodeInput}
+\end{CodeChunk}
+The simulated expert expects a negative correlation of $-0.5$ between intercept and slope, which the independent priors of the first example could not represent.
+\begin{CodeChunk}
+    \begin{CodeInput}
+    expert_prior_deep = {
+        # joint distribution of beta0 and beta1
+        "betas": dist.MultivariateNormal(
+            loc=jnp.array([5.0, 2.0]),
+            covariance_matrix=jnp.array([[1.0, -0.5], [-0.5, 1.0]]),
+        ),
+        "sigma": dist.HalfNormal(scale=7.0),
+    }
+    expert_deep = el.expert.simulator(
+        ground_truth=expert_prior_deep, num_samples=10_000
+    )
+    \end{CodeInput}
+\end{CodeChunk}
+
+\paragraph{Optimization procedure}
+We specify the deep generative model in the \code{network} argument. We use a relatively simple NF architecture with three coupling layers, in which each neural network has two hidden layers with 64 units. The resulting NF has 53{,}028 weights, so we need a gradient-based optimizer. As deep generative models typically require smaller learning rates than parametric priors, we use the Adam optimizer with a learning rate that starts at $0.001$ and falls to zero according to a cosine schedule. We also clip the gradient.
+\begin{CodeChunk}
+    \begin{CodeInput}
+    eliobj_deep = el.Elicit(
+        model, targets_deep, parameters_deep,
+        network=el.flow(num_layers=3, width=64, depth=2),
+        optimizer=optax.chain(
+            optax.clip_by_global_norm(1.0),
+            optax.adam(optax.cosine_decay_schedule(0.001, decay_steps=1500)),
+        ),
+        seeds=(2025, 2026, 2027, 2028), epochs=1500
+    )
+    fit_deep = eliobj_deep.fit(expert_deep)
+    \end{CodeInput}
+\end{CodeChunk}
+
+\paragraph{Fitting and inspection of results}
+Four replications with 1500 epochs took 5~minutes and 10~seconds. We can use the same evaluation tools as before, so we focus on the differences here. The trajectory of the loss can be found in Appendix~\ref{app:results-example-2}.
+
+Next, we look at the convergence of the mean and standard deviation of each marginal prior distribution instead of the hyperparameters $\lambda$. This is what the function \code{fit.plot.marginals()} shows (see Figure~\ref{fig:marginals-deep}).
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/ex2-marginals.png}
+    \caption{Convergence of mean and standard deviation of the marginal prior distributions in Example~2. The plot is created using \code{fit\_deep.plot.marginals()}. Each line represents one replication. The means of all replications stabilize at similar values, while the standard deviation of $\beta_0$ differs between replications.}
+    \label{fig:marginals-deep}
+\end{figure}
+
+Figure~\ref{fig:elicits-deep} compares the model-implied with the expert-elicited statistics and now also includes the correlations. For all elicited statistics, the learned values are close to the expected values. 
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/ex2-elicits.png}
+    \caption{Comparison of expert-elicited and model-implied statistics in Example~2. The plot is created using \code{fit\_deep.plot.elicits()}. The first four panels compare the quantiles. The last panel shows the pairwise correlations between the model parameters in the order $(\beta_0, \beta_1)$, $(\beta_0, \sigma)$, and $(\beta_1, \sigma)$.}
+    \label{fig:elicits-deep}
+\end{figure}
+
+Finally, we can look at the learned joint prior distribution, which is shown in Figure~\ref{fig:prior-joint-deep} for the replication with the lowest loss.
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.75\linewidth]{figures/ex2-prior-joint.png}
+    \caption{Learned joint prior distribution in Example~2 for the replication with the lowest loss. The plot is created using \code{fit\_deep.plot.prior\_joint()}. The diagonal shows the marginal priors and the off-diagonal panels show samples for each pair of model parameters. The axes show the central 99\% of the draws of each parameter, and the note below the plot gives the range of extreme draws.}
+    \label{fig:prior-joint-deep}
+\end{figure}
+We can see the negative correlation between $\beta_0$ and $\beta_1$, but the joint distribution is different from the bivariate normal distribution of the simulated expert. The marginal priors of $\beta_0$ and $\beta_1$ have longer right tails, and the marginal prior of $\sigma$ has a small peak at zero and a second, broader mode. The peak at zero does not come from the expert, but from the softplus transformation that keeps $\sigma$ positive (see Section~\ref{subsubsec:model-parameters}): It maps all negative values of the unconstrained scale to values close to zero. We are looking for a better solution for this in a future version.\footnote{See \url{https://github.com/florence-bockting/elicito/issues/92}.} Since we do not assume a distribution family, only the expert knowledge constrains the shape of the prior. In this example, the expert tells us nothing about the outcome beyond its 5\% and 95\% quantiles, and nothing about the marginal priors, so these shapes are not excluded. This also applies to the tails: A few draws are much larger than what the expert would expect, with values of up to $62$ for $\beta_1$ and $106$ for $\sigma$, although the learned prior reproduces all elicited statistics closely.\footnote{See \url{https://github.com/florence-bockting/elicito/issues/95}.} Whether they are plausible needs to be discussed with the domain expert. If we already have a particular shape in mind, a parametric prior is the better choice.
+
+\section{Related software}\label{sec:relevant-software}
+Many prior elicitation methods have been proposed over the past decades, and many of them come with software for a specific application. Early examples are \pkg{ElicitN} for species richness and related count data \citep{fisher2012elicitn} and \pkg{Elicitator} for regression analysis in ecology \citep{james2010elicitator}. 
+
+A more recent example is the \proglang{R} package \pkg{DTEAssurance} \citep{salsbury2024assurance}, which implements the assurance method for clinical trials with delayed treatment effects and elicits prior distributions for the length of the delay and the hazard ratio after the delay. The \pkg{assurance} package \citep{alhussain2020assurance} does the same for normally distributed data, with elicited prior distributions for the treatment effect and the population variances in the treatment and control arms. Other packages focus on a class of models: The \pkg{eglm} package \citep{hosack2024eglm} elicits prior distributions for Bayesian generalized linear models, and the \pkg{makemyprior} package \citep{hem2024makemyprior} constructs joint priors for variance parameters in latent Gaussian models.
+
+General-purpose packages for expert prior elicitation, however, are still relatively rare \citep{mikkola2023prior}. In Table~\ref{tab:software}, we compare \pkg{elicito} with the four packages that we consider most relevant.
+
+\begin{table}[t]
+    \centering
+    \small
+    \begin{tabular}{p{0.09\textwidth} p{0.09\textwidth} >{\raggedright\arraybackslash}p{0.27\textwidth} >{\raggedright\arraybackslash}p{0.23\textwidth} >{\raggedright\arraybackslash}p{0.18\textwidth}}
+    \toprule
+    Package & Language & Expert information & Learned prior & Several experts \\
+    \midrule
+    \pkg{elicito} & \proglang{Python} & summaries of any quantity derived from the parameters or the simulated data & parametric; non-parametric joint prior & no, partial, or complete pooling (experimental) \\
+    \addlinespace
+    \pkg{pbbo} & \proglang{R} & complete distribution of an observable or model-derived quantity & parametric & -- \\
+    \addlinespace
+    \pkg{PreliZ} & \proglang{Python} & statements about parameters; complete prior predictive distribution (experimental) & parametric & weighted combination \\
+    \addlinespace
+    \pkg{SHELF} & \proglang{R} & probability judgments about a quantity of interest & parametric; Gaussian copula & weighted linear pool \\
+    \addlinespace
+    \pkg{qpd} & \proglang{R} & quantiles & quantile-parameterized & -- \\
+    \bottomrule
+    \end{tabular}
+    \caption{Comparison of general-purpose packages for prior elicitation. The entries are based on the documentation of the packages in December 2026. A dash indicates that the documentation does not mention the feature.}
+    \label{tab:software}
+\end{table}
+
+The \proglang{R} package \pkg{pbbo} \citep{manderson2023translating} is closest to our approach. It uses multi-objective Bayesian optimization to find a prior whose implied distribution of an observable or model-derived quantity, such as $R^2$, matches a distribution provided by the expert. Our penalty term in Equation~\ref{eq:penalty} is based on the regularization that the authors proposed. In contrast to \pkg{pbbo}, \pkg{elicito} does not require a complete distribution as input. Instead, users can combine several summaries of different quantities, and they can also learn non-parametric joint priors.
+
+The \proglang{Python} package \pkg{PreliZ} \citep{icazatti2023preliz} is a toolbox for the elicitation and exploration of prior distributions. It provides tools for specifying, visualizing, and interactively modifying priors, as well as algorithms that infer priors from user-provided information. Its function \code{ppe()} takes a \pkg{PyMC} model and a target distribution for the outcome, and returns priors whose prior predictive distribution is close to this target, but it is still marked as experimental. The function \code{combine()} combines the priors of several individuals into one distribution. We think that the exploratory tools of \pkg{PreliZ} are a good complement to \pkg{elicito} in the setup and evaluation stages.
+
+The \proglang{R} package \pkg{SHELF} \citep{oakley2025shelf} supports facilitators in conducting elicitation sessions according to the Sheffield Elicitation Framework. It offers several univariate elicitation methods, fits parametric distributions to the judgments, and provides feedback during the session. The judgments of several experts can be combined with a weighted linear pool. As \pkg{elicito} does not provide tools for conducting an elicitation session, it makes sense to combine both packages: The quantiles from a session with \pkg{SHELF} can be used as input for \pkg{elicito}. Pooling of several experts is also offered by the \proglang{R} package \pkg{bayprior} \citep{penn2026bayprior}, which was developed for clinical trials.
+
+Finally, the \proglang{R} package \pkg{qpd} \citep{perepolkin2024qpd} provides quantile and quantile-parameterized distributions \citep{perepolkin2023quantile}. As the parameters of these distributions are quantiles, the answers of an expert can be used directly. Quantile-parameterized priors would also be an interesting extension of \pkg{elicito}.
+
+\section{Discussion and conclusion}
+\label{sec:discussion-and-conclusion}
+In this paper, we introduced the \proglang{Python} package \pkg{elicito}, which learns prior distributions from expert knowledge about any quantity that can be simulated from a statistical model. All components of the elicitation method can be exchanged separately, so users can see how the learned prior changes with the expert input, the loss function, the optimization algorithm, or the type of prior. We therefore hope that \pkg{elicito} is useful both for applied researchers who need a prior for a specific model and for methodological researchers who develop and compare elicitation methods.
+
+To make the package easier to use for applied researchers, the current version comes with default assumptions at several stages of the workflow. For example, \pkg{elicito} selects a discrepancy measure for each elicitation technique, infers the constraints of the hyperparameters from the distribution family, and chooses the optimization algorithm based on the type of prior. All of these defaults can be changed. What remains with the user is to specify a generative model and to select informative target quantities, which still requires statistical expertise.
+
+A key challenge is that the learned priors are not unique, mainly because the information from the expert is limited \citep{stefan2022practical, manderson2023translating}. There are several strategies to deal with this:
+\begin{itemize}
+    \item modifying the loss function, for example, by asking the expert for additional information or by adding structural priors via regularization;
+    \item reparameterizing the statistical model, such that it has fewer parameters or the parameters have a larger influence on the outcome variable;
+    \item averaging over the set of solutions, such that the final prior reflects the uncertainty about them.
+\end{itemize}
+\pkg{elicito} supports several of these strategies through additional targets, the penalty on the spread of the priors, shared hyperparameters, and prior averaging. At the moment, however, users can only detect a lack of identifiability by comparing the results of several replications and settings. In future work, we would therefore like to develop diagnostics that show which hyperparameters are not informed by the expert knowledge, and better guidelines for selecting suitable target quantities.
+
+Elicitation methods should demand as little as possible from the experts \citep{mikkola2023prior}. At the same time, elicitation is almost always an iterative process, in which the expert looks at the implied distribution and provides further information if necessary \citep{garthwaiteStatisticalMethodsEliciting2005}. This means that we need methods that are computational efficient and where we do not need to wait a long time for the updated result. Possible future directions to target this point is the use of amortized inference within prior elicitation.
+
+Finally, there are some limitations of the current implementation that we would like to address in the future. First, \pkg{elicito} learns only scalar hyperparameters of parametric priors. Multivariate parametric priors, such as a multivariate normal distribution with unknown covariance matrix, are not yet supported, so dependencies between model parameters can currently only be learned with a non-parametric joint prior. Second, the support for panels of experts is experimental: Pooling is restricted to parametric priors, and we have not yet evaluated its statistical properties systematically. Third, generative models have to be written with \pkg{JAX} or \pkg{PyMC}, and the support for \pkg{PyMC} is experimental and covers only a subset of its functions. Fourth, a larger extension would be to turn the current workflow into a fully Bayesian framework, in which we infer posterior distributions over the hyperparameters. This would allow us to represent the uncertainty in the elicitation process more accurately, from asking the expert to fitting the prior distributions.
+
+\newpage
+\section*{Declarations}
+\paragraph{Acknowledgments}
+We thank Luna Fazio for the long discussions with valuable comments and suggestions that greatly improved this work, and Osvaldo A. Martin for contributions to the software.
+\paragraph{Funding}
+Not applicable.
+\paragraph{Competing interests}
+The authors have no competing interests to declare that are relevant to the content of this article.
+\paragraph{Consent to participate}
+Not applicable.
+\paragraph{Consent for publication}
+Not applicable.
+\paragraph{Data \& Materials availability}
+The results and the figures of the examples can be reproduced with the script \code{replication.py} and the package versions listed in \code{requirements.txt}. \todo{upload both files together with the paper or add a link} The examples build on the executable notebooks in the documentation of \pkg{elicito} (\url{https://github.com/florence-bockting/elicito/tree/v0.11.0/docs/tutorials}).
+\paragraph{Code availability}
+The examples are based on version~0.11.0 of our \proglang{Python} package \pkg{elicito} \citep{bockting2025elicito}. This version is archived on Zenodo at \url{https://doi.org/10.5281/zenodo.25853004}. All archived versions of the package are available via \url{https://doi.org/10.5281/zenodo.15241852}.
+\paragraph{Use of generative AI}
+Claude Code (Anthropic) was used to update an earlier version of this manuscript to version~0.11 of the package, and during the development of the package since version~0.10. \todo{authors: confirm the scope and state that you reviewed the content}
+\paragraph{Author contribution}
+Conceptualization: FB, Methodology: FB, Software: FB, Writing (Original Draft): FB, Writing (Editing): FB, Writing (Review): FB, PB, Visualization: FB, Supervision: PB
+
+\newpage
+\bibliography{references}
+
+\newpage
+\appendix
+\section{Appendix}
+\subsection{Symbols and their definition}
+\label{app:symbols}
+\begin{table}[!ht]
+    \centering
+    \small
+    \begin{tabular}{p{0.11\textwidth} >{\raggedright\arraybackslash}p{0.36\textwidth} >{\raggedright\arraybackslash}p{0.45\textwidth}}
+    \toprule
+    Symbol & Description & Comment \\
+    \midrule
+    $\mathcal M$ & generative model & consists of likelihood and prior \\
+    $y$ & observable data (outcome) &  \\
+    $\theta$ & vector of model parameters & $\theta=(\theta_1,\ldots,\theta_P)$, where $P$ is the number of parameters \\
+    $p(y\mid\theta)$ & likelihood &  \\
+    $\lambda$ & hyperparameters of the prior & for non-parametric priors, the parameters of the deep generative model \\
+    $p_\lambda(\theta)$ & prior distribution, parameterized by $\lambda$ & $\mathcal P_\text{parametric}$ and $\mathcal P_\text{non-parametric}$ denote the prior assumptions in the examples \\
+    $p_\lambda(y)$ & prior predictive distribution & $p_\lambda(y)=\int p(y\mid\theta)\,p_\lambda(\theta)\,d\theta$ \\
+    \addlinespace
+    $z_i$ & target quantity & $z_i=c_i(\theta,y)$ with $i=1,\ldots,I$ \\
+    $c_i$ & function that computes the target quantity &  \\
+    $f_j$ & elicitation technique & $j=1,\ldots,J$ \\
+    $t_m,\ t_m(\lambda)$ & model-implied statistic & $t_m=f_j(z_i)$ with $m=1,\ldots,T$ \\
+    $\hat t_m$ & expert-elicited statistic &  \\
+    $Q_q(z)$ & $q$-quantile of $z$ &  \\
+    $R^2$ & proportion of explained variance &  \\
+    \addlinespace
+    $\mathcal D_m$ & discrepancy measure &  \\
+    $w_m$ & weight of the loss component &  \\
+    $\ell_m$ & loss component & $\ell_m=w_m\,\mathcal D_m(t_m(\lambda),\hat t_m)$ \\
+    $\mathcal L(\lambda)$ & total loss & $\mathcal L(\lambda)=\sum_{m=1}^T \ell_m(\lambda)$ \\
+    $\mathcal L_\kappa(\lambda)$ & total loss with penalty & see Equation~\ref{eq:penalty} \\
+    $\kappa$ & weight of the penalty on the prior spread & argument \code{kappa}, default $\kappa=0$ \\
+    $\text{SD}_\lambda(\theta_p)$ & prior standard deviation of $\theta_p$ &  \\
+    $\lambda^*$ & hyperparameters that minimize the loss & $\lambda^*_k$ with $k=1,\ldots,K$ if there are several solutions \\
+    \addlinespace
+    $\theta_e$ & model parameter from the perspective of expert $e$ & $e=1,\ldots,E$ \\
+    $\mu_\theta,\ \sigma_\theta$ & location of the panel and uncertainty of a single expert &  \\
+    $\delta_e$ & offset of expert $e$ from the panel &  \\
+    $\tau$ & disagreement between experts & standard deviation of the offsets; argument \code{tau} of \code{el.partial()} \\
+    \addlinespace
+    $S$ & number of prior samples & $s=1,\ldots,S$; argument \code{num\_samples}, default $S=200$ \\
+    $B$ & batch size & argument \code{B}, default $B=128$ \\
+    $\lambda_0$ & initial value of $\lambda$ &  \\
+    $\eta$ & step size & gradient-based optimization \\
+    $C$ & population size of CMA-ES & $c=1,\ldots,C$; number of candidates in one generation \\
+    \bottomrule
+    \end{tabular}
+    \caption{Overview of the symbols used in the paper. Symbols that belong to a specific regression model, such as $\beta_0$ or $\mu_0$, are explained in the corresponding section.}
+    \label{tab:symbols}
+\end{table}
+\clearpage
+
+\subsection{Computational algorithm}
+\label{app:algorithm}
+Algorithm~\ref{alg:elicito-dag} shows the computational steps behind \pkg{elicito}, as described in Section~\ref{subsec:computational-algorithm}. To keep the pseudo-code simple, we assume a batch size of one.
+
+\begin{algorithm}[!h]
+\caption{Computational algorithm underlying the \pkg{elicito} framework (batch size of one)}\label{alg:elicito-dag}
+\begin{algorithmic}
+    \Require likelihood $p(y\mid\theta)$; prior $p_\lambda(\theta)$, given by parametric distribution families or by a deep generative model; target quantities $c_i$; elicitation techniques $f_j$; discrepancy measures $\mathcal D_m$ and weights $w_m$; expert-elicited statistics $\hat t_m$; penalty weight $\kappa$; number of prior samples $S$; initial value $\lambda_0$; step size $\eta$ (gradient-based optimization) or population size $C$ (CMA-ES)
+    \vspace{0.5em}
+    \Function{Loss}{$\lambda$}
+        \For{$s = 1,\ldots,S$}
+            \State draw $\theta^{(s)} \sim p_\lambda(\theta)$
+            \Comment{sample model parameters from prior}
+            \State draw $y^{(s)} \sim p\left(y\mid\theta^{(s)}\right)$
+            \Comment{sample data from likelihood}
+            \State $z_i^{(s)} \leftarrow c_i\left(\theta^{(s)}, y^{(s)}\right)$ for $i=1,\ldots,I$
+            \Comment{compute target quantities}
+        \EndFor
+        \For{$m=1,\ldots,T$}
+            \State $t_m \leftarrow f_j\left(\{z_i^{(s)}\}_{s=1}^S\right)$
+            \Comment{compute elicited statistic}
+            \State $\ell_m \leftarrow w_m \mathcal D_m(t_m, \hat t_m)$
+            \Comment{compute individual loss component}
+        \EndFor
+        \State \Return $\sum_{m=1}^T \ell_m - \kappa\, \frac{1}{P}\sum_{p=1}^P\log \text{SD}\left(\{\theta_p^{(s)}\}_{s=1}^S\right)$
+        \Comment{total loss with penalty}
+    \EndFunction
+    \vspace{0.5em}
+    \State $\lambda \leftarrow \lambda_0$
+    \Comment{initialize hyperparameters}
+    \If{gradient-based optimization}
+        \For{each epoch}
+            \State $\lambda \leftarrow \lambda-\eta\nabla_{\lambda} \Call{Loss}{\lambda}$
+            \Comment{update via backpropagation with step size $\eta$}
+        \EndFor
+    \ElsIf{CMA-ES}
+        \While{number of loss evaluations $<$ epochs}
+            \State draw candidates $\lambda^{(1)},\ldots,\lambda^{(C)}$ from the search distribution
+            \State evaluate $\Call{Loss}{\lambda^{(c)}}$ for $c=1,\ldots,C$
+            \State update the search distribution based on the ranking of the candidates
+            \State $\lambda \leftarrow$ best candidate found so far
+            \State \textbf{if} the search stalled \textbf{then} restart with population size $2C$
+        \EndWhile
+    \EndIf
+\end{algorithmic}
+\end{algorithm}
+\clearpage
+
+\subsection{Additional results of Example 2}
+\label{app:results-example-2}
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/ex2-loss.png}
+    \caption{Convergence of the total loss (left) and the weighted loss components (right) in Example~2. The plot is created using \code{fit\_deep.plot.loss()}.}
+    \label{fig:loss-deep}
+\end{figure}
+\clearpage
+
+\subsection{Experimental feature: \pkg{PyMC} models}
+\label{app:pymc}
+Users who already have a \pkg{PyMC} model \citep{pymc2023} can pass it to the \code{model} argument instead of a \proglang{Python} function. This feature is still experimental: The package raises an \code{ExperimentalWarning} when it is used, and its interface can change. The hyperparameters that should be learned need to be defined as named \code{pm.Data} nodes:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    import numpy as np
+    import pymc as pm
+
+    with pm.Model() as pymc_model:
+        x = pm.Data("x", np.array([-1.0, 0.0, 1.0]))
+        y_obs = pm.Data("y_obs", np.zeros(3))
+
+        mu0, sigma0 = pm.Data("mu0", 0.0), pm.Data("sigma0", 1.0)
+        mu1, sigma1 = pm.Data("mu1", 0.0), pm.Data("sigma1", 1.0)
+        sigma2 = pm.Data("sigma2", 1.0)
+
+        beta0 = pm.Normal("beta0", mu0, sigma0)
+        beta1 = pm.Normal("beta1", mu1, sigma1)
+        sigma = pm.HalfNormal("sigma", sigma2)
+
+        mu = pm.Deterministic("mu", beta0 + beta1 * x)
+        pm.Normal("y", mu, sigma, observed=y_obs)
+    \end{CodeInput}
+\end{CodeChunk}
+\pkg{elicito} translates the \pkg{PyMC} model into a \pkg{JAX} function and reads the prior distributions from the model, so the \code{parameters} argument is not needed. Once the prior has been learned, the function \code{set_hyperparameters()} from the module \code{elicito.adapter.pymc} writes the learned hyperparameter values back into the \pkg{PyMC} model. The same model can then be used for posterior inference given observed data. Currently, only normal, half-normal, uniform, beta, and gamma priors are supported. All supported \pkg{PyMC} functions are listed in the documentation, and models that include other functions raise an error.
+
+\subsection{Experimental feature: Panel of experts}
+\label{subsec:panel}
+In the main text, we consider the knowledge of a single expert. In practice, however, we often consult several experts and have to combine their judgments into one prior \citep{o2019expert}. Our framework offers experimental support for this case. We have not yet evaluated it systematically in simulations. The package therefore raises an \code{ExperimentalWarning} when a panel is fitted, and the interface can change.
+
+\subsubsection{Method}
+There are three ways to handle the information of a panel of experts $e=1,\ldots,E$. Without pooling, we learn a separate prior for each expert. With complete pooling, we learn one prior for all experts, so that disagreement between experts becomes part of the uncertainty of this prior. Partial pooling is a compromise between the two approaches: Each expert has their own prior, but the priors share a common structure.
+
+To illustrate partial pooling, consider a single model parameter $\theta$ with a normal prior, whose location differs between the experts:
+\begin{align}\label{eq:partial-pooling}
+\begin{split}
+    \theta_{e} &\sim \text{Normal}(\mu_\theta + \delta_{e}, \sigma_\theta) \\
+    \delta_{e} &\sim \text{Normal}(0, \tau).
+\end{split}
+\end{align}
+Here, $\theta_e$ is the model parameter from the perspective of expert $e$, $\mu_\theta$ is the location of the panel, $\sigma_\theta$ is the uncertainty of a single expert, and $\delta_e$ is the offset of expert $e$ from the panel. The standard deviation $\tau$ of these offsets represents the disagreement between the experts. If several hyperparameters differ between the experts, each of these hyperparameters has its own offsets and its own $\tau$. The prior for a new expert from the same panel, referred to as the \emph{population prior}, is given by $\theta \sim \text{Normal}(\mu_\theta, \sqrt{\sigma_\theta^2+\tau^2})$. The disagreement between experts thus increases the width of the population prior.
+
+The answers of an expert only tell us something about the sum $\mu_\theta + \delta_e$. To separate the two terms, we add the ridge penalty $\sum_{e} \delta_{e}^2/(2\tau^2)$ to the total loss. We cannot learn $\tau$ in the same fit: The full negative log density of the offsets, $\sum_{e} \left[\log \tau + \delta_{e}^2/(2\tau^2)\right]$, goes to $-\infty$ if all offsets are zero and $\tau$ goes to zero. We therefore keep $\tau$ fixed during the optimization. The user can either specify its value or have it estimated in two steps: In a first fit with a weak penalty ($\tau=10$), we learn the offsets. We then use the standard deviation of these offsets as the value for $\tau$ in a second fit.
+
+Although this procedure has a hierarchical structure, it is not a full hierarchical Bayesian model, because the loss is a discrepancy and not a likelihood, and the relative weight of the loss and the ridge penalty has to be chosen by the user. There is also a practical consequence: The ridge penalty has no unit, while the default loss has the unit of the target quantity, so the degree of pooling depends on the scale of the outcome (see Appendix~\ref{subsec:example-3} for an example). The same applies to the weight $\kappa$ in Equation~\ref{eq:penalty}. We therefore recommend inspecting the results for several values of $\tau$ and keeping the unit of the outcome fixed when comparing analyses.
+
+\subsubsection{Example}
+\label{subsec:example-3}
+This example illustrates an experimental feature. The results should not be read as a validation of the method. We learn a prior from the knowledge of five experts. The generative model, the parametric prior assumptions, and the target quantities are the same as in Example~1. We simulate experts who disagree about the intercept but have similar expectations about the slope:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    def simulate_expert(intercept, slope):
+        expert_prior = {
+            "beta0": dist.Normal(loc=intercept, scale=1.0),
+            "beta1": dist.Normal(loc=slope, scale=1.0),
+            "sigma": dist.HalfNormal(scale=7.0),
+        }
+        return el.expert.simulator(expert_prior, num_samples=10_000)
+
+    experts = {
+        "expert 1": simulate_expert(intercept=1.0, slope=2.0),
+        "expert 2": simulate_expert(intercept=3.0, slope=1.5),
+        "expert 3": simulate_expert(intercept=5.0, slope=2.5),
+        "expert 4": simulate_expert(intercept=6.0, slope=1.0),
+        "expert 5": simulate_expert(intercept=10.0, slope=2.0),
+    }
+    \end{CodeInput}
+\end{CodeChunk}
+We use partial pooling: The locations $\mu_0$ and $\mu_1$ can differ between experts, while the remaining hyperparameters are shared. As each expert adds hyperparameters, we also increase the computational budget.
+\begin{CodeChunk}
+    \begin{CodeInput}
+    eliobj_panel = el.Elicit(
+        model, targets, parameters,
+        pool=el.partial(over=["mu0", "mu1"]),
+        seeds=(2025, 2026, 2027, 2028), epochs=3000, kappa=0.1
+    )
+    panel = eliobj_panel.fit(experts)
+    \end{CodeInput}
+\end{CodeChunk}
+Printing the \code{panel} object shows the learned hyperparameters for the panel and for each expert:
+\begin{CodeChunk}
+    \begin{CodeInput}
+    > panel
+    \end{CodeInput}
+    \begin{CodeOutput}
+    Panel of 5 experts, pool='partial'
+    Time: 4 min 6 s
+    tau: mu0=3.3, mu1=0.595
+
+    Hyperparameters:
+                    mu0     sigma0        mu1     sigma1     sigma2
+    panel          4.77       1.15       1.81      0.969       6.94
+    expert 1       1.23       1.15       1.87      0.969       6.94
+    expert 2       2.72       1.15       1.65      0.969       6.94
+    expert 3       5.72       1.15       2.04      0.969       6.94
+    expert 4       5.18       1.15       1.42      0.969       6.94
+    expert 5       9.89       1.15       1.97      0.969       6.94
+    \end{CodeOutput}
+\end{CodeChunk}
+The estimated disagreement $\tau$ is considerably larger for the intercept ($3.30$) than for the slope ($0.60$), which is in line with how we simulated the experts. Table~\ref{tab:panel} compares the learned locations with the values used for the simulation.
+\begin{table}[t]
+    \centering
+    \begin{tabular}{lrrrrr}
+    \toprule
+    & \multicolumn{3}{c}{$\mu_0$} & \multicolumn{2}{c}{$\mu_1$} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-6}
+    & Simulated & Learned & Learned ($y/10$) & Simulated & Learned \\
+    \midrule
+    Expert 1 & 1.0  & 1.23 & 3.86 & 2.0 & 1.87 \\
+    Expert 2 & 3.0  & 2.72 & 4.07 & 1.5 & 1.65 \\
+    Expert 3 & 5.0  & 5.72 & 5.74 & 2.5 & 2.04 \\
+    Expert 4 & 6.0  & 5.18 & 5.17 & 1.0 & 1.42 \\
+    Expert 5 & 10.0 & 9.89 & 7.23 & 2.0 & 1.97 \\
+    \midrule
+    Standard deviation & 3.39 & 3.31 & 1.37 & 0.57 & 0.25 \\
+    \bottomrule
+    \end{tabular}
+    \caption{Simulated and learned locations of the expert priors in the panel example. The column $y/10$ shows the result if the outcome is expressed in a unit that is ten times larger. The values in this column were transformed back to the original unit.}
+    \label{tab:panel}
+\end{table}
+
+Partial pooling is a compromise: The experts share the scale parameters, and their offsets are pulled towards zero. In this example, we see the effect mainly for the slopes. The learned slopes are more similar to each other than the simulated ones, and the intercepts compensate for this difference. As a consequence, the order of experts~3 and~4 is reversed for the intercept, although the prediction at the medium value of the predictor hardly changes for both. We should therefore always interpret the intercept and the slope of an individual expert together.
+
+Because of this compromise, the learned priors do not necessarily reproduce the answers of each expert exactly. It is therefore important to compare the model-implied and the expert-elicited statistics for each expert, using \code{panel.plot.elicits()} (see Figure~\ref{fig:elicits-panel}). The quantiles of the outcome are reproduced well, but the median of $R^2$ is not reproduced for all experts. The largest relative deviation occurs for expert~4, who has the smallest slope and whose median of $R^2$ is overestimated by about 70\%.
+
+As discussed above, the degree of pooling depends on the unit of the outcome. To illustrate this, we repeated the analysis after dividing all outcomes by ten. The estimated disagreement hardly changes ($\tau=3.37$ for the intercept in the original unit). However, the ridge penalty is now stronger relative to the loss, so it pulls the intercepts of the experts much closer together (Table~\ref{tab:panel}). Before using the results of partial pooling in an analysis, we therefore recommend checking them for several values of \code{tau} or several units.
+
+Figure~\ref{fig:panel} shows the priors of the individual experts together with the population prior, from which samples are generated with \code{panel.population_prior()}. For the intercept, the population prior is much wider than the prior of a single expert, because it reflects both the uncertainty of each expert and the disagreement between them. For the slope, it is only slightly wider. The population prior is useful if we need a single prior that represents the whole panel.
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures/ex3-panel.png}
+    \caption{Learned priors for the intercept ($\beta_0$) and the slope ($\beta_1$) in the panel example. The lines show the prior of each expert and the gray area shows samples from the population prior.}
+    \label{fig:panel}
+\end{figure}
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/ex3-elicits.png}
+    \caption{Comparison of expert-elicited and model-implied statistics in the panel example. Each row represents one expert. The plot is created using \code{panel.plot.elicits()}.}
+    \label{fig:elicits-panel}
+\end{figure}
+
+\end{document}

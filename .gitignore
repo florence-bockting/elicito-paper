@@ -1,0 +1,20 @@
+# LaTeX build files (.log, .fls and .fdb_latexmk contain local paths)
+*.aux
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+
+# internal reviews and old drafts
+before-review/
+arxiv/*review-*.md
+arxiv/issues-*.md
+
+# joss paper
+joss/*
+
+# output of replication.py
+replication/
+__pycache__/

@@ -1,0 +1,366 @@
+\begin{thebibliography}{61}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Abril-Pla et~al.(2023)Abril-Pla, Andreani, Carroll, Dong, Fonnesbeck, Kochurov, Kumar, Lao, Luhmann, Martin, Osthege, Vieira, Wiecki, and Zinkov]{pymc2023}
+Oriol Abril-Pla, Virgile Andreani, Colin Carroll, Larry Dong, Christopher~J Fonnesbeck, Maxim Kochurov, Ravin Kumar, Junpeng Lao, Christian~C Luhmann, Osvaldo~A Martin, Michael Osthege, Ricardo Vieira, Thomas Wiecki, and Robert Zinkov.
+\newblock {PyMC}: A modern, and comprehensive probabilistic programming framework in {P}ython.
+\newblock \emph{PeerJ Computer Science}, 9:\penalty0 e1516, 2023.
+\newblock \doi{10.7717/peerj-cs.1516}.
+
+\bibitem[Akbarov(2009)]{akbarov2009probability}
+Artur Akbarov.
+\newblock \emph{{P}robability elicitation: Predictive approach}.
+\newblock PhD thesis, University of Salford, 2009.
+
+\bibitem[Alhussain and Oakley(2020)]{alhussain2020assurance}
+Ziyad~A Alhussain and Jeremy~E Oakley.
+\newblock Assurance for clinical trial design with normally distributed outcomes: Eliciting uncertainty about variances.
+\newblock \emph{Pharmaceutical Statistics}, 19\penalty0 (6):\penalty0 827--839, 2020.
+\newblock \doi{10.1002/pst.2040}.
+
+\bibitem[Auger and Hansen(2005)]{auger2005restart}
+Anne Auger and Nikolaus Hansen.
+\newblock A restart {CMA} evolution strategy with increasing population size.
+\newblock In \emph{2005 IEEE Congress on Evolutionary Computation}, volume~2, pages 1769--1776, 2005.
+\newblock \doi{10.1109/CEC.2005.1554902}.
+
+\bibitem[Bedrick et~al.(1996)Bedrick, Christensen, and Johnson]{bedrick1996new}
+Edward~J Bedrick, Ronald Christensen, and Wesley Johnson.
+\newblock {A} new perspective on priors for generalized linear models.
+\newblock \emph{{Journal of the American Statistical Association}}, 91\penalty0 (436):\penalty0 1450--1460, 1996.
+\newblock \doi{10.1080/01621459.1996.10476713}.
+
+\bibitem[Bockting and B{\"u}rkner(2026)]{bockting2025elicito}
+Florence Bockting and Paul-Christian B{\"u}rkner.
+\newblock {elicito}: A {P}ython package for expert prior elicitation.
+\newblock Python package version 0.11.0, 2026.
+\newblock URL \url{https://github.com/florence-bockting/elicito}.
+
+\bibitem[Bockting et~al.(2024)Bockting, Radev, and B{\"u}rkner]{bockting2023simulation}
+Florence Bockting, Stefan~T Radev, and Paul-Christian B{\"u}rkner.
+\newblock Simulation-based prior knowledge elicitation for parametric {B}ayesian models.
+\newblock \emph{Scientific Reports}, 14\penalty0 (1):\penalty0 17330, 2024.
+\newblock \doi{10.1038/s41598-024-68090-7}.
+
+\bibitem[Bockting et~al.(2025)Bockting, Radev, and B{\"u}rkner]{bockting2024expert}
+Florence Bockting, Stefan~T Radev, and Paul-Christian B{\"u}rkner.
+\newblock Expert-elicitation method for non-parametric joint priors using normalizing flows.
+\newblock \emph{Statistics and Computing}, 35\penalty0 (5):\penalty0 132, 2025.
+\newblock \doi{10.1007/s11222-025-10665-z}.
+
+\bibitem[Bradbury et~al.(2018)Bradbury, Frostig, Hawkins, Johnson, Katariya, Leary, Maclaurin, Necula, Paszke, VanderPlas, Wanderman-Milne, and Zhang]{jax2018github}
+James Bradbury, Roy Frostig, Peter Hawkins, Matthew~James Johnson, Yash Katariya, Chris Leary, Dougal Maclaurin, George Necula, Adam Paszke, Jake VanderPlas, Skye Wanderman-Milne, and Qiao Zhang.
+\newblock {JAX}: Composable transformations of {P}ython+{N}um{P}y programs, 2018.
+\newblock URL \url{https://github.com/jax-ml/jax}.
+
+\bibitem[Buduma and Locascio(2017)]{buduma2017fundamentals}
+Nikhil Buduma and Nicholas Locascio.
+\newblock \emph{Fundamentals of deep learning: designing next-generation machine intelligence algorithms}.
+\newblock O'Reilly Media, Sebastopol, CA, 1 edition, 2017.
+\newblock ISBN 978-1-4919-2558-4.
+
+\bibitem[Carpenter et~al.(2017)Carpenter, Gelman, Hoffman, Lee, Goodrich, Betancourt, Brubaker, Guo, Li, and Riddell]{carpenter2017stan}
+Bob Carpenter, Andrew Gelman, Matthew~D Hoffman, Daniel Lee, Ben Goodrich, Michael Betancourt, Marcus Brubaker, Jiqiang Guo, Peter Li, and Allen Riddell.
+\newblock Stan: A probabilistic programming language.
+\newblock \emph{Journal of Statistical Software}, 76\penalty0 (1):\penalty0 1--32, 2017.
+\newblock \doi{10.18637/jss.v076.i01}.
+
+\bibitem[{da Silva} et~al.(2023){da Silva}, Ku{\'s}mierczyk, Hartmann, and Klami]{da2019prior}
+Eliezer de~Souza {da Silva}, Tomasz Ku{\'s}mierczyk, Marcelo Hartmann, and Arto Klami.
+\newblock Prior specification for {B}ayesian matrix factorization via prior predictive matching.
+\newblock \emph{Journal of Machine Learning Research}, 24\penalty0 (67):\penalty0 1--51, 2023.
+\newblock URL \url{https://www.jmlr.org/papers/v24/21-0623.html}.
+
+\bibitem[{DeepMind} et~al.(2020){DeepMind}, Babuschkin, Baumli, Bell, Bhupatiraju, Bruce, et~al.]{deepmind2020jax}
+{DeepMind}, Igor Babuschkin, Kate Baumli, Alison Bell, Surya Bhupatiraju, Jake Bruce, et~al.
+\newblock The {DeepMind} {JAX} ecosystem, 2020.
+\newblock URL \url{https://github.com/google-deepmind}.
+
+\bibitem[Denham and Mengersen(2007)]{denham2007geographically}
+Robert Denham and Kerrie Mengersen.
+\newblock Geographically assisted elicitation of expert opinion for regression models.
+\newblock \emph{Bayesian Analysis}, 2\penalty0 (1):\penalty0 99--135, 2007.
+\newblock \doi{10.1214/07-BA205}.
+
+\bibitem[Dias et~al.(2018)Dias, Morton, and Quigley]{dias2018elicitation}
+Luis~C. Dias, Alec Morton, and John Quigley, editors.
+\newblock \emph{Elicitation: {The} {Science} and {Art} of {Structuring} {Judgement}}, volume 261 of \emph{International {Series} in {Operations} {Research} \& {Management} {Science}}.
+\newblock Springer, 2018.
+\newblock \doi{10.1007/978-3-319-65052-4}.
+
+\bibitem[Dinh et~al.(2017)Dinh, Sohl-Dickstein, and Bengio]{dinh2016density}
+Laurent Dinh, Jascha Sohl-Dickstein, and Samy Bengio.
+\newblock Density estimation using {Real NVP}.
+\newblock In \emph{International Conference on Learning Representations}, 2017.
+\newblock \doi{10.48550/arXiv.1605.08803}.
+
+\bibitem[{European Food Safety Authority}(2014)]{european2014guidance}
+{European Food Safety Authority}.
+\newblock Guidance on expert knowledge elicitation in food and feed safety risk assessment.
+\newblock \emph{EFSA Journal}, 12\penalty0 (6):\penalty0 3734, 2014.
+\newblock \doi{10.2903/j.efsa.2014.3734}.
+
+\bibitem[Falconer et~al.(2022)Falconer, Frank, Polaschek, and Joshi]{falconer2022methods}
+Julia~R Falconer, Eibe Frank, Devon~LL Polaschek, and Chaitanya Joshi.
+\newblock Methods for eliciting informative prior distributions: A critical review.
+\newblock \emph{Decision Analysis}, 19\penalty0 (3):\penalty0 189--204, 2022.
+\newblock \doi{10.1287/deca.2022.0451}.
+
+\bibitem[Falconer et~al.(2024)Falconer, Frank, Polaschek, and Joshi]{falconer2024eliciting}
+Julia~R Falconer, Eibe Frank, Devon~LL Polaschek, and Chaitanya Joshi.
+\newblock Eliciting informative priors by modeling expert decision making.
+\newblock \emph{Decision Analysis}, 21\penalty0 (2):\penalty0 77--90, 2024.
+\newblock \doi{10.1287/deca.2023.0046}.
+
+\bibitem[Figurnov et~al.(2018)Figurnov, Mohamed, and Mnih]{figurnov2018implicit}
+Mikhail Figurnov, Shakir Mohamed, and Andriy Mnih.
+\newblock Implicit reparameterization gradients.
+\newblock In \emph{Advances in Neural Information Processing Systems}, volume~31, 2018.
+
+\bibitem[Fisher et~al.(2012)Fisher, O'Leary, Low-Choy, Mengersen, and Caley]{fisher2012elicitn}
+Rebecca Fisher, Rebecca~A. O'Leary, Samantha Low-Choy, Kerrie Mengersen, and M.~Julian Caley.
+\newblock A software tool for elicitation of expert knowledge about species richness or similar counts.
+\newblock \emph{Environmental Modelling \& Software}, 30:\penalty0 1--14, 2012.
+\newblock \doi{10.1016/j.envsoft.2011.11.011}.
+
+\bibitem[Garthwaite et~al.(2005)Garthwaite, Kadane, and O'Hagan]{garthwaiteStatisticalMethodsEliciting2005}
+Paul~H Garthwaite, Joseph~B Kadane, and Anthony O'Hagan.
+\newblock Statistical {{Methods}} for {{Eliciting Probability Distributions}}.
+\newblock \emph{Journal of the American Statistical Association}, 100\penalty0 (470):\penalty0 680--701, 2005.
+\newblock \doi{10.1198/016214505000000105}.
+
+\bibitem[Gelfand et~al.(1995)Gelfand, Mallick, and Dey]{gelfand1995modeling}
+Alan~E Gelfand, Bani~K Mallick, and Dipak~K Dey.
+\newblock Modeling expert opinion arising as a partial probabilistic specification.
+\newblock \emph{Journal of the American Statistical Association}, 90\penalty0 (430):\penalty0 598--604, 1995.
+\newblock \doi{10.1080/01621459.1995.10476552}.
+
+\bibitem[Gelman et~al.(2019)Gelman, Goodrich, Gabry, and Vehtari]{gelman2019r}
+Andrew Gelman, Ben Goodrich, Jonah Gabry, and Aki Vehtari.
+\newblock R-squared for {B}ayesian regression models.
+\newblock \emph{The American Statistician}, 73\penalty0 (3):\penalty0 307--309, 2019.
+\newblock \doi{10.1080/00031305.2018.1549100}.
+
+\bibitem[Goodfellow et~al.(2016)Goodfellow, Bengio, and Courville]{goodfellow2016deep}
+Ian Goodfellow, Yoshua Bengio, and Aaron Courville.
+\newblock \emph{Deep learning}.
+\newblock MIT press, 2016.
+\newblock ISBN 9780262035613.
+
+\bibitem[Gretton et~al.(2012)Gretton, Borgwardt, Rasch, Sch{\"o}lkopf, and Smola]{gretton2012kernel}
+Arthur Gretton, Karsten~M Borgwardt, Malte~J Rasch, Bernhard Sch{\"o}lkopf, and Alexander Smola.
+\newblock A kernel two-sample test.
+\newblock \emph{Journal of Machine Learning Research}, 13\penalty0 (25):\penalty0 723--773, 2012.
+\newblock URL \url{https://jmlr.org/papers/v13/gretton12a.html}.
+
+\bibitem[Haines et~al.(2023)Haines, Sullivan-Toole, and Olino]{haines2023from}
+Nathaniel Haines, Holly Sullivan-Toole, and Thomas Olino.
+\newblock From {Classical} {Methods} to {Generative} {Models}: {Tackling} the {Unreliability} of {Neuroscientific} {Measures} in {Mental} {Health} {Research}.
+\newblock \emph{Biological Psychiatry: Cognitive Neuroscience and Neuroimaging}, 8\penalty0 (8):\penalty0 822--831, 2023.
+\newblock \doi{10.1016/j.bpsc.2023.01.001}.
+
+\bibitem[Hansen and Ostermeier(2001)]{hansen2001completely}
+Nikolaus Hansen and Andreas Ostermeier.
+\newblock Completely derandomized self-adaptation in evolution strategies.
+\newblock \emph{Evolutionary Computation}, 9\penalty0 (2):\penalty0 159--195, 2001.
+\newblock \doi{10.1162/106365601750190398}.
+
+\bibitem[Hansen et~al.(2019)Hansen, Akimoto, and Baudis]{hansen2019pycma}
+Nikolaus Hansen, Youhei Akimoto, and Petr Baudis.
+\newblock {CMA-ES/pycma} on {GitHub}, 2019.
+\newblock URL \url{https://doi.org/10.5281/zenodo.2559634}.
+
+\bibitem[Hartmann et~al.(2020)Hartmann, Agiashvili, B{\"u}rkner, and Klami]{hartmann2020flexible}
+Marcelo Hartmann, Georgi Agiashvili, Paul B{\"u}rkner, and Arto Klami.
+\newblock Flexible prior elicitation via the prior predictive distribution.
+\newblock In \emph{Conference on Uncertainty in Artificial Intelligence}, pages 1129--1138. PMLR, 2020.
+\newblock URL \url{http://proceedings.mlr.press/v124/hartmann20a.html}.
+
+\bibitem[Hem et~al.(2024)Hem, Fuglstad, and Riebler]{hem2024makemyprior}
+Ingeborg Hem, Geir-Arne Fuglstad, and Andrea Riebler.
+\newblock {makemyprior}: Intuitive construction of joint priors for variance parameters in {R}.
+\newblock \emph{Journal of Statistical Software}, 110\penalty0 (3):\penalty0 1--39, 2024.
+\newblock \doi{10.18637/jss.v110.i03}.
+
+\bibitem[Hosack(2026)]{hosack2024eglm}
+Geoffrey~R Hosack.
+\newblock Prior elicitation for generalised linear models and extensions.
+\newblock \emph{Bayesian Analysis}, 21\penalty0 (1):\penalty0 341--370, 2026.
+\newblock \doi{10.1214/24-BA1472}.
+
+\bibitem[Hoyer and Hamman(2017)]{hoyer2017xarray}
+Stephan Hoyer and Joe Hamman.
+\newblock {xarray}: {N-D} labeled arrays and datasets in {P}ython.
+\newblock \emph{Journal of Open Research Software}, 5\penalty0 (1):\penalty0 10, 2017.
+\newblock \doi{10.5334/jors.148}.
+
+\bibitem[Hyndman and Fan(1996)]{hyndman1996sample}
+Rob~J Hyndman and Yanan Fan.
+\newblock Sample quantiles in statistical packages.
+\newblock \emph{The American Statistician}, 50\penalty0 (4):\penalty0 361--365, 1996.
+\newblock \doi{10.1080/00031305.1996.10473566}.
+
+\bibitem[Icazatti et~al.(2023)Icazatti, Abril-Pla, Klami, and Martin]{icazatti2023preliz}
+Alejandro Icazatti, Oriol Abril-Pla, Arto Klami, and Osvaldo~A Martin.
+\newblock {PreliZ}: A tool-box for prior elicitation.
+\newblock \emph{Journal of Open Source Software}, 8\penalty0 (89):\penalty0 5499, 2023.
+\newblock \doi{10.21105/joss.05499}.
+
+\bibitem[James et~al.(2010)James, Choy, and Mengersen]{james2010elicitator}
+Allan James, Samantha~Low Choy, and Kerrie Mengersen.
+\newblock Elicitator: An expert elicitation tool for regression in ecology.
+\newblock \emph{Environmental Modelling \& Software}, 25\penalty0 (1):\penalty0 129--145, 2010.
+\newblock \doi{10.1016/j.envsoft.2009.07.003}.
+
+\bibitem[Jang et~al.(2017)Jang, Gu, and Poole]{jang2017categorical}
+Eric Jang, Shixiang Gu, and Ben Poole.
+\newblock Categorical reparameterization with {G}umbel-softmax.
+\newblock In \emph{International Conference on Learning Representations}, 2017.
+\newblock URL \url{https://openreview.net/forum?id=rkE3y85ee}.
+
+\bibitem[Joo et~al.(2025)Joo, Kim, Shin, and Moon]{joo2020generalized}
+Weonyoung Joo, Dongjun Kim, Seungjae Shin, and Il-Chul Moon.
+\newblock Generalized {G}umbel-softmax gradient estimator for generic discrete random variables.
+\newblock \emph{Pattern Recognition Letters}, 196:\penalty0 148--155, 2025.
+\newblock \doi{10.1016/j.patrec.2025.05.024}.
+
+\bibitem[Kadane and Wolfson(1998)]{kadane1998experiences}
+Joseph Kadane and Lara~J Wolfson.
+\newblock Experiences in elicitation.
+\newblock \emph{Journal of the Royal Statistical Society: Series D (The Statistician)}, 47\penalty0 (1):\penalty0 3--19, 1998.
+\newblock \doi{10.1111/1467-9884.00113}.
+
+\bibitem[Kadane et~al.(1980)Kadane, Dickey, Winkler, Smith, and Peters]{kadane1980interactive}
+Joseph~B Kadane, James~M Dickey, Robert~L Winkler, Wayne~S Smith, and Stephen~C Peters.
+\newblock Interactive elicitation of opinion for a normal linear model.
+\newblock \emph{Journal of the American Statistical Association}, 75\penalty0 (372):\penalty0 845--854, 1980.
+\newblock \doi{10.1080/01621459.1980.10477562}.
+
+\bibitem[Kidger and Garcia(2021)]{kidger2021equinox}
+Patrick Kidger and Cristian Garcia.
+\newblock {Equinox}: Neural networks in {JAX} via callable {PyTrees} and filtered transformations.
+\newblock arXiv preprint arXiv:2111.00254, 2021.
+
+\bibitem[Kingma and Ba(2015)]{kingma2015adam}
+Diederik~P Kingma and Jimmy Ba.
+\newblock {Adam}: A method for stochastic optimization.
+\newblock In \emph{3rd International Conference on Learning Representations}, 2015.
+\newblock \doi{10.48550/arXiv.1412.6980}.
+
+\bibitem[Kingma and Dhariwal(2018)]{kingma2018glow}
+Diederik~P Kingma and Prafulla Dhariwal.
+\newblock Glow: Generative flow with invertible 1x1 convolutions.
+\newblock In \emph{Advances in Neural Information Processing Systems}, volume~31, 2018.
+
+\bibitem[Kingma and Welling(2014)]{kingma2014auto}
+Diederik~P Kingma and Max Welling.
+\newblock Auto-encoding variational {B}ayes.
+\newblock In \emph{International Conference on Learning Representations}, 2014.
+\newblock \doi{10.48550/arXiv.1312.6114}.
+
+\bibitem[Kobyzev et~al.(2021)Kobyzev, Prince, and Brubaker]{kobyzev2020normalizing}
+Ivan Kobyzev, Simon~JD Prince, and Marcus~A Brubaker.
+\newblock Normalizing flows: An introduction and review of current methods.
+\newblock \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, 43\penalty0 (11):\penalty0 3964--3979, 2021.
+\newblock \doi{10.1109/TPAMI.2020.2992934}.
+
+\bibitem[Maddison et~al.(2017)Maddison, Mnih, and Teh]{maddison2017concrete}
+Chris~J Maddison, Andriy Mnih, and Yee~Whye Teh.
+\newblock The concrete distribution: A continuous relaxation of discrete random variables.
+\newblock In \emph{International Conference on Learning Representations}, 2017.
+\newblock \doi{10.48550/arXiv.1611.00712}.
+
+\bibitem[Manderson and Goudie(2026)]{manderson2023translating}
+Andrew~A Manderson and Robert J~B Goudie.
+\newblock Translating predictive distributions into informative priors.
+\newblock \emph{Journal of the American Statistical Association}, 121\penalty0 (555):\penalty0 2078--2088, 2026.
+\newblock \doi{10.1080/01621459.2026.2614034}.
+
+\bibitem[Mikkola et~al.(2024{\natexlab{a}})Mikkola, Acerbi, and Klami]{mikkola2024preferential}
+Petrus Mikkola, Luigi Acerbi, and Arto Klami.
+\newblock Preferential normalizing flows.
+\newblock In \emph{Advances in Neural Information Processing Systems}, volume~37, 2024{\natexlab{a}}.
+\newblock \doi{10.48550/arXiv.2410.08710}.
+
+\bibitem[Mikkola et~al.(2024{\natexlab{b}})Mikkola, Martin, Chandramouli, Hartmann, Abril~Pla, Thomas, Pesonen, Corander, Vehtari, Kaski, B{\"u}rkner, and Klami]{mikkola2023prior}
+Petrus Mikkola, Osvaldo~A Martin, Suyog Chandramouli, Marcelo Hartmann, Oriol Abril~Pla, Owen Thomas, Henri Pesonen, Jukka Corander, Aki Vehtari, Samuel Kaski, Paul-Christian B{\"u}rkner, and Arto Klami.
+\newblock Prior knowledge elicitation: The past, present, and future.
+\newblock \emph{Bayesian Analysis}, 19\penalty0 (4):\penalty0 1129--1161, 2024{\natexlab{b}}.
+\newblock \doi{10.1214/23-BA1381}.
+
+\bibitem[Oakley(2026)]{oakley2025shelf}
+Jeremy Oakley.
+\newblock {SHELF}: Tools to support the {S}heffield elicitation framework.
+\newblock R package version 1.13.0, 2026.
+\newblock URL \url{https://cran.r-project.org/package=SHELF}.
+
+\bibitem[O'Hagan(2019)]{o2019expert}
+Anthony O'Hagan.
+\newblock Expert knowledge elicitation: Subjective but scientific.
+\newblock \emph{The American Statistician}, 73\penalty0 (sup1):\penalty0 69--81, 2019.
+\newblock \doi{10.1080/00031305.2018.1518265}.
+
+\bibitem[Papamakarios et~al.(2021)Papamakarios, Nalisnick, Rezende, Mohamed, and Lakshminarayanan]{papamakarios2021normalizing}
+George Papamakarios, Eric Nalisnick, Danilo~Jimenez Rezende, Shakir Mohamed, and Balaji Lakshminarayanan.
+\newblock Normalizing flows for probabilistic modeling and inference.
+\newblock \emph{Journal of Machine Learning Research}, 22\penalty0 (57):\penalty0 1--64, 2021.
+\newblock URL \url{http://jmlr.org/papers/v22/19-1028.html}.
+
+\bibitem[Penn(2026)]{penn2026bayprior}
+Ndoh Penn.
+\newblock {bayprior}: {B}ayesian prior elicitation, diagnostics, and regulatory reporting.
+\newblock R package version 0.6.0, 2026.
+\newblock URL \url{https://cran.r-project.org/package=bayprior}.
+
+\bibitem[Perepolkin(2024)]{perepolkin2024qpd}
+Dmytro Perepolkin.
+\newblock {qpd}: Tools for quantile-parametrized distributions.
+\newblock R package, 2024.
+\newblock URL \url{https://github.com/dmi3kno/qpd}.
+
+\bibitem[Perepolkin et~al.(2024)Perepolkin, Goodrich, and Sahlin]{perepolkin2024hybrid}
+Dmytro Perepolkin, Benjamin Goodrich, and Ullrika Sahlin.
+\newblock Hybrid elicitation and quantile-parametrized likelihood.
+\newblock \emph{Statistics and Computing}, 34\penalty0 (1):\penalty0 11, 2024.
+\newblock \doi{10.1007/s11222-023-10325-0}.
+
+\bibitem[Perepolkin et~al.(2025)Perepolkin, Lindstr{\"o}m, and Sahlin]{perepolkin2023quantile}
+Dmytro Perepolkin, Erik Lindstr{\"o}m, and Ullrika Sahlin.
+\newblock Quantile-parameterized distributions for expert knowledge elicitation.
+\newblock \emph{Decision Analysis}, 22\penalty0 (3):\penalty0 169--188, 2025.
+\newblock \doi{10.1287/deca.2024.0219}.
+
+\bibitem[Phan et~al.(2019)Phan, Pradhan, and Jankowiak]{phan2019composable}
+Du~Phan, Neeraj Pradhan, and Martin Jankowiak.
+\newblock Composable effects for flexible and accelerated probabilistic programming in {NumPyro}.
+\newblock arXiv preprint arXiv:1912.11554, 2019.
+
+\bibitem[Salsbury et~al.(2024)Salsbury, Oakley, Julious, and Hampson]{salsbury2024assurance}
+James~A Salsbury, Jeremy~E Oakley, Steven~A Julious, and Lisa~V Hampson.
+\newblock Assurance methods for designing a clinical trial with a delayed treatment effect.
+\newblock \emph{Statistics in Medicine}, 43\penalty0 (19):\penalty0 3595--3612, 2024.
+\newblock \doi{10.1002/sim.10136}.
+
+\bibitem[Sobol'(1967)]{sobol1967distribution}
+Ilya~M Sobol'.
+\newblock On the distribution of points in a cube and the approximate evaluation of integrals.
+\newblock \emph{USSR Computational Mathematics and Mathematical Physics}, 7\penalty0 (4):\penalty0 86--112, 1967.
+\newblock \doi{10.1016/0041-5553(67)90144-9}.
+
+\bibitem[Stefan et~al.(2022)Stefan, Evans, and Wagenmakers]{stefan2022practical}
+Angelika~M Stefan, Nathan~J Evans, and Eric-Jan Wagenmakers.
+\newblock Practical challenges and methodological flexibility in prior elicitation.
+\newblock \emph{Psychological Methods}, 27\penalty0 (2):\penalty0 177--197, 2022.
+\newblock \doi{10.1037/met0000354}.
+
+\bibitem[Winkler(1967)]{winkler1967assessment}
+Robert~L Winkler.
+\newblock The assessment of prior distributions in {B}ayesian analysis.
+\newblock \emph{Journal of the American Statistical Association}, 62\penalty0 (319):\penalty0 776--800, 1967.
+\newblock \doi{10.1080/01621459.1967.10500894}.
+
+\end{thebibliography}
