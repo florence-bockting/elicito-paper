@@ -8,7 +8,7 @@ This repository contains the sources of a paper about [elicito](https://github.c
 
 ## The paper
 
-*elicito: A Python Package for Expert Prior Elicitation* ([PDF](arxiv/article.pdf)) describes the method, the software, and the examples. It is a preprint for arXiv. The sources are in [`arxiv/`](arxiv).
+*elicito: A Python Package for Expert Prior Elicitation* ([arXiv:2506.16830](https://arxiv.org/abs/2506.16830), [PDF](arxiv/article.pdf)) describes the method, the software, and the examples. The sources are in [`arxiv/`](arxiv).
 
 ## Reproduce the examples
 
